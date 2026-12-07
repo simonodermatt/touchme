@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TouchMe → EP-133 MIDI Bridge</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            chassis: '#ECEBE6',
+            panel: '#F5F4F0',
+            well: '#E2E0D8',
+            ink: '#171717',
+            muted: '#5C5B57',
+            signal: '#FF4F17',
+            ok: '#1F9D55'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-chassis text-ink font-sans min-h-screen antialiased selection:bg-signal selection:text-white">
+  <!-- Hauptcontainer für Smartphone-Hochformat und breitere Displays -->
+  <div class="w-full max-w-lg mx-auto px-3 sm:px-4 py-4 sm:py-6 flex flex-col gap-3">
+
+    <!-- Kopfzeile im Gerätedesign -->
+    <header class="bg-panel border border-ink rounded-lg p-3.5 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-signal shrink-0"></span>
+          <span class="font-mono text-[11px] uppercase tracking-widest text-muted">USB-MIDI-ROUTER // 01</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight truncate mt-0.5">
+          TouchMe → EP-133
+        </h1>
+      </div>
+
+      <!-- Status-LEDs & Nachrichtenzähler -->
+      <div class="flex items-center gap-2.5 shrink-0 font-mono text-xs">
+        <div class="flex items-center gap-1.5 bg-well border border-ink/30 rounded-md px-2 py-1.5">
+          <span id="led-in" class="w-2.5 h-2.5 rounded-full bg-ink/25 transition-colors duration-75"></span>
+          <span>IN</span>
+        </div>
+        <div class="flex items-center gap-1.5 bg-well border border-ink/30 rounded-md px-2 py-1.5">
+          <span id="led-out" class="w-2.5 h-2.5 rounded-full bg-ink/25 transition-colors duration-75"></span>
+          <span>OUT</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Hinweisbanner für fehlendes Web MIDI oder unsicheren Kontext (kein HTTPS/localhost) -->
+    <section id="env-warning" class="hidden bg-ink text-chassis border border-ink rounded-lg p-3.5 text-sm leading-relaxed" role="alert">
+      <div class="font-mono text-xs uppercase tracking-wider text-signal font-bold mb-1">
+        Web MIDI nicht verfügbar
+      </div>
+      <p id="env-warning-text"></p>
+    </section>
+
+    <!-- Start / Verbindung & Wake Lock -->
+    <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button
+          id="btn-start"
+          type="button"
+          class="min-h-[48px] px-4 py-3 rounded-lg bg-signal text-white font-mono text-sm font-bold uppercase tracking-wider border border-ink active:translate-y-px transition cursor-pointer"
+        >
+          MIDI starten
+        </button>
+
+        <button
+          id="btn-wakelock"
+          type="button"
+          aria-pressed="false"
+          class="min-h-[48px] px-4 py-3 rounded-lg bg-well text-ink font-mono text-xs font-semibold uppercase tracking-wider border border-ink active:translate-y-px transition cursor-pointer"
+        >
+          Display wach: AUS
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ink/15 font-mono text-xs">
+        <span id="bridge-status" class="text-muted">Bereit. Tippe auf „MIDI starten“.</span>
+        <span class="bg-well border border-ink/25 rounded-md px-2 py-1 tabular-nums">
+          MSG <strong id="msg-count">0</strong>
+        </span>
+      </div>
+
+      <p id="wakelock-note" class="hidden font-mono text-[11px] text-muted leading-snug"></p>
+    </section>
+
+    <!-- Port-Auswahl (Auto-Matching + manuelles Dropdown) -->
+    <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="font-mono text-xs font-bold uppercase tracking-wider">Ports</h2>
+        <label class="inline-flex items-center gap-2 min-h-[36px] px-2.5 py-1 rounded-md bg-well border border-ink/30 font-mono text-xs cursor-pointer select-none">
+          <input id="chk-autoreconnect" type="checkbox" class="w-4 h-4 accent-signal" />
+          <span>Auto-Reconnect</span>
+        </label>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between font-mono text-xs">
+          <label for="select-input" class="font-semibold">INPUT (TouchMe)</label>
+          <span id="input-match-badge" class="text-[11px] text-muted">nicht verbunden</span>
+        </div>
+        <select
+          id="select-input"
+          class="w-full min-h-[46px] px-3 py-2.5 rounded-lg bg-chassis border border-ink font-mono text-sm focus:outline-none focus:ring-2 focus:ring-signal"
+        >
+          <option value="">— Kein MIDI-Input —</option>
+        </select>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between font-mono text-xs">
+          <label for="select-output" class="font-semibold">OUTPUT (EP-133 K.O. II)</label>
+          <span id="output-match-badge" class="text-[11px] text-muted">nicht verbunden</span>
+        </div>
+        <select
+          id="select-output"
+          class="w-full min-h-[46px] px-3 py-2.5 rounded-lg bg-chassis border border-ink font-mono text-sm focus:outline-none focus:ring-2 focus:ring-signal"
+        >
+          <option value="">— Kein MIDI-Output —</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Routing-Parameter: Zielkanal, Oktave, Filter -->
+    <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-3.5">
+      <h2 class="font-mono text-xs font-bold uppercase tracking-wider">Routing & Filter</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Ziel-MIDI-Kanal -->
+        <div class="flex flex-col gap-1.5">
+          <label for="select-channel" class="font-mono text-xs font-semibold">Ziel-Kanal</label>
+          <select
+            id="select-channel"
+            class="w-full min-h-[46px] px-3 py-2.5 rounded-lg bg-chassis border border-ink font-mono text-sm focus:outline-none focus:ring-2 focus:ring-signal"
+          >
+            <option value="original">Original</option>
+          </select>
+        </div>
+
+        <!-- Oktav-Transpose (-3 bis +3) -->
+        <div class="flex flex-col gap-1.5">
+          <span class="font-mono text-xs font-semibold">Oktave (Noten)</span>
+          <div class="grid grid-cols-3 items-center gap-1.5">
+            <button
+              id="btn-oct-down"
+              type="button"
+              aria-label="Eine Oktave tiefer"
+              class="min-h-[46px] rounded-lg bg-well border border-ink font-mono text-lg font-bold active:translate-y-px cursor-pointer"
+            >
+              −
+            </button>
+            <div
+              id="octave-readout"
+              class="min-h-[46px] rounded-lg bg-chassis border border-ink font-mono text-sm font-bold flex items-center justify-center tabular-nums"
+            >
+              0
+            </div>
+            <button
+              id="btn-oct-up"
+              type="button"
+              aria-label="Eine Oktave höher"
+              class="min-h-[46px] rounded-lg bg-well border border-ink font-mono text-lg font-bold active:translate-y-px cursor-pointer"
+            >
+              +
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter-Toggles -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="min-h-[46px] px-3 py-2.5 rounded-lg bg-well border border-ink flex items-center justify-between gap-2 font-mono text-xs font-semibold cursor-pointer select-none">
+          <span>Pitch Bend</span>
+          <input id="chk-pitchbend" type="checkbox" class="w-4 h-4 accent-signal" />
+        </label>
+
+        <label class="min-h-[46px] px-3 py-2.5 rounded-lg bg-well border border-ink flex items-center justify-between gap-2 font-mono text-xs font-semibold cursor-pointer select-none">
+          <span>CC-Daten</span>
+          <input id="chk-cc" type="checkbox" class="w-4 h-4 accent-signal" />
+        </label>
+      </div>
+    </section>
+
+    <!-- Aktionen: Test-Note & Panic -->
+    <section class="grid grid-cols-2 gap-2.5">
+      <button
+        id="btn-test-note"
+        type="button"
+        class="min-h-[48px] px-3 py-3 rounded-lg bg-panel text-ink font-mono text-xs font-bold uppercase tracking-wider border border-ink active:translate-y-px cursor-pointer"
+      >
+        Test-Note (C3)
+      </button>
+
+      <button
+        id="btn-panic"
+        type="button"
+        class="min-h-[48px] px-3 py-3 rounded-lg bg-ink text-chassis font-mono text-xs font-bold uppercase tracking-wider border border-ink active:translate-y-px cursor-pointer"
+      >
+        Panic (CC 123)
+      </button>
+    </section>
+
+    <!-- Kompaktes Live-MIDI-Log -->
+    <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="font-mono text-xs font-bold uppercase tracking-wider">Live-MIDI-Log</h2>
+        <button
+          id="btn-clear-log"
+          type="button"
+          class="min-h-[34px] px-2.5 py-1 rounded-md bg-well border border-ink/40 font-mono text-[11px] uppercase cursor-pointer"
+        >
+          Leeren
+        </button>
+      </div>
+
+      <div
+        id="midi-log"
+        class="bg-ink text-chassis rounded-lg border border-ink p-2.5 h-44 overflow-y-auto font-mono text-xs leading-relaxed flex flex-col gap-1"
+      >
+        <div class="text-chassis/60">Noch keine MIDI-Signale.</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // Schlüssel und Standardwerte für persistente Einstellungen in localStorage
+      const STORAGE_KEY = 'touchme_ep133_bridge_v1';
+      const DEFAULT_SETTINGS = {
+        inputName: '',
+        outputName: '',
+        targetChannel: 'original', // 'original' oder '1'..'16'
+        octave: 0,                 // -3..+3
+        passPitchBend: true,
+        passCC: true,
+        autoReconnect: true
+      };
+
+      // Regex-Muster für automatische Erkennung von TouchMe und EP-133 K.O. II
+      const TOUCHME_REGEX = /touch\s*me|playtronica/i;
+      const EP133_REGEX = /ep[\s-]*133|k\.?o\.?\s*(ii|2)|teenage\s*engineering/i;
+      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const MAX_LOG_ROWS = 40;
+
+      // Laufzeitzustand der Bridge
+      let midiAccess = null;
+      let activeInput = null;
+      let activeOutput = null;
+      let forwardedCount = 0;
+      let wakeLockSentinel = null;
+      let wakeLockWanted = false;
+      let ledInTimer = null;
+      let ledOutTimer = null;
+
+      // Tracking aktiver Noten: Key = `${rawChannel}:${rawNote}`, Wert = gesendete Ziel-Notendaten.
+      // Verhindert Notenhänger, wenn Oktave oder Zielkanal während gehaltener Note geändert werden.
+      const activeNotes = new Map();
+
+      // DOM-Referenzen
+      const el = {
+        envWarning: document.getElementById('env-warning'),
+        envWarningText: document.getElementById('env-warning-text'),
+        btnStart: document.getElementById('btn-start'),
+        btnWakeLock: document.getElementById('btn-wakelock'),
+        wakeLockNote: document.getElementById('wakelock-note'),
+        bridgeStatus: document.getElementById('bridge-status'),
+        msgCount: document.getElementById('msg-count'),
+        ledIn: document.getElementById('led-in'),
+        ledOut: document.getElementById('led-out'),
+        chkAutoReconnect: document.getElementById('chk-autoreconnect'),
+        selectInput: document.getElementById('select-input'),
+        selectOutput: document.getElementById('select-output'),
+        inputMatchBadge: document.getElementById('input-match-badge'),
+        outputMatchBadge: document.getElementById('output-match-badge'),
+        selectChannel: document.getElementById('select-channel'),
+        btnOctDown: document.getElementById('btn-oct-down'),
+        btnOctUp: document.getElementById('btn-oct-up'),
+        octaveReadout: document.getElementById('octave-readout'),
+        chkPitchBend: document.getElementById('chk-pitchbend'),
+        chkCC: document.getElementById('chk-cc'),
+        btnTestNote: document.getElementById('btn-test-note'),
+        btnPanic: document.getElementById('btn-panic'),
+        btnClearLog: document.getElementById('btn-clear-log'),
+        midiLog: document.getElementById('midi-log')
+      };
+
+      // Einstellungen sicher aus localStorage laden
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...DEFAULT_SETTINGS };
+          const parsed = JSON.parse(raw);
+          const octave = Math.max(-3, Math.min(3, Number(parsed.octave) || 0));
+          const ch = parsed.targetChannel === 'original' || (Number(parsed.targetChannel) >= 1 && Number(parsed.targetChannel) <= 16)
+            ? String(parsed.targetChannel)
+            : 'original';
+          return {
+            inputName: typeof parsed.inputName === 'string' ? parsed.inputName : '',
+            outputName: typeof parsed.outputName === 'string' ? parsed.outputName : '',
+            targetChannel: ch,
+            octave,
+            passPitchBend: parsed.passPitchBend !== false,
+            passCC: parsed.passCC !== false,
+            autoReconnect: parsed.autoReconnect !== false
+          };
+        } catch {
+          return { ...DEFAULT_SETTINGS };
+        }
+      }
+
+      const settings = loadSettings();
+
+      // Einstellungen in localStorage sichern
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        } catch {
+          // Ignorieren, falls Speicher gesperrt oder voll ist
+        }
+      }
+
+      // Kanal-Dropdown (Original + 1..16) befüllen
+      function initChannelSelect() {
+        for (let ch = 1; ch <= 16; ch += 1) {
+          const opt = document.createElement('option');
+          opt.value = String(ch);
+          opt.textContent = `Kanal ${ch}`;
+          el.selectChannel.appendChild(opt);
+        }
+      }
+
+      // UI aus den aktuellen Einstellungen synchronisieren
+      function syncSettingsUI() {
+        el.selectChannel.value = settings.targetChannel;
+        el.octaveReadout.textContent = settings.octave > 0 ? `+${settings.octave}` : String(settings.octave);
+        el.chkPitchBend.checked = settings.passPitchBend;
+        el.chkCC.checked = settings.passCC;
+        el.chkAutoReconnect.checked = settings.autoReconnect;
+      }
+
+      // Prüft Browser-Support und sicheren Kontext (HTTPS oder localhost)
+      function checkEnvironment() {
+        const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+        const secureOk = window.isSecureContext || isLocalhost;
+        const midiOk = typeof navigator.requestMIDIAccess === 'function';
+
+        if (!secureOk) {
+          el.envWarning.classList.remove('hidden');
+          el.envWarningText.textContent =
+            'Web MIDI braucht HTTPS oder localhost. Öffne diese Datei nicht über file:// oder unverschlüsseltes HTTP, sondern über HTTPS (z. B. GitHub Pages) oder einen lokalen Server.';
+          return false;
+        }
+
+        if (!midiOk) {
+          el.envWarning.classList.remove('hidden');
+          el.envWarningText.textContent =
+            'Dieser Browser unterstützt Web MIDI nicht. Auf Android funktioniert es am zuverlässigsten in Google Chrome.';
+          return false;
+        }
+
+        el.envWarning.classList.add('hidden');
+        return true;
+      }
+
+      // MIDI-Notennummer (0..127) lesbar formatieren, z. B. 60 -> C4
+      function formatNoteName(note) {
+        const name = NOTE_NAMES[note % 12];
+        const octave = Math.floor(note / 12) - 1;
+        return `${name}${octave} (${note})`;
+      }
+
+      // Kurzes LED-Aufblitzen für Input oder Output
+      function pulseLed(which) {
+        const isIn = which === 'in';
+        const node = isIn ? el.ledIn : el.ledOut;
+        const activeClass = isIn ? 'bg-signal' : 'bg-ok';
+        node.classList.remove('bg-ink/25');
+        node.classList.add(activeClass);
+
+        if (isIn) {
+          clearTimeout(ledInTimer);
+          ledInTimer = setTimeout(() => {
+            node.classList.remove(activeClass);
+            node.classList.add('bg-ink/25');
+          }, 95);
+        } else {
+          clearTimeout(ledOutTimer);
+          ledOutTimer = setTimeout(() => {
+            node.classList.remove(activeClass);
+            node.classList.add('bg-ink/25');
+          }, 95);
+        }
+      }
+
+      // Zeile oben ins kompakte MIDI-Log schreiben
+      function appendLog(label, detail, accent = false) {
+        if (el.midiLog.firstElementChild && el.midiLog.firstElementChild.dataset.placeholder === '1') {
+          el.midiLog.innerHTML = '';
+        }
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8);
+        const row = document.createElement('div');
+        row.className = 'flex items-baseline justify-between gap-2 border-b border-chassis/10 pb-1';
+
+        const left = document.createElement('span');
+        left.className = accent ? 'text-signal font-semibold' : 'text-chassis';
+        left.textContent = `${label} · ${detail}`;
+
+        const right = document.createElement('span');
+        right.className = 'text-chassis/50 text-[10px] shrink-0 tabular-nums';
+        right.textContent = ts;
+
+        row.append(left, right);
+        el.midiLog.prepend(row);
+
+        while (el.midiLog.children.length > MAX_LOG_ROWS) {
+          el.midiLog.removeChild(el.midiLog.lastElementChild);
+        }
+      }
+
+      function resetLogPlaceholder() {
+        el.midiLog.innerHTML = '<div data-placeholder="1" class="text-chassis/60">Noch keine MIDI-Signale.</div>';
+      }
+
+      // Zielkanal (0..15) aus Originalkanal berechnen
+      function resolveOutputChannel(rawChannel) {
+        if (settings.targetChannel === 'original') return rawChannel;
+        return Math.max(0, Math.min(15, Number(settings.targetChannel) - 1));
+      }
+
+      // Note in gültigen MIDI-Bereich 0..127 klemmen
+      function clampMidiNote(note) {
+        return Math.max(0, Math.min(127, note));
+      }
+
+      // Eingehende MIDI-Nachricht filtern, transponieren und weiterleiten
+      function handleMidiMessage(event) {
+        const data = event.data;
+        if (!data || data.length === 0) return;
+
+        pulseLed('in');
+
+        const status = data[0];
+        // System-Realtime/SysEx unverändert ignorieren, um den K.O. II nicht mit Clock/Junk zu fluten
+        if (status >= 0xf0) return;
+
+        const type = status & 0xf0;
+        const rawChannel = status & 0x0f;
+        const outChannel = resolveOutputChannel(rawChannel);
+        const chDisplay = outChannel + 1;
+
+        // Note On (0x90) und Note Off (0x80)
+        if ((type === 0x90 || type === 0x80) && data.length >= 3) {
+          const rawNote = data[1] & 0x7f;
+          const velocity = data[2] & 0x7f;
+          const key = `${rawChannel}:${rawNote}`;
+          const isNoteOff = type === 0x80 || velocity === 0;
+
+          if (isNoteOff) {
+            const tracked = activeNotes.get(key);
+            const targetNote = tracked ? tracked.note : clampMidiNote(rawNote + settings.octave * 12);
+            const targetCh = tracked ? tracked.channel : outChannel;
+            activeNotes.delete(key);
+
+            sendToOutput([0x80 | targetCh, targetNote, velocity]);
+            appendLog('NOTE OFF', `${formatNoteName(targetNote)} · CH ${targetCh + 1}`);
+            return;
+          }
+
+          // Falls dieselbe Taste bereits aktiv war, zuerst sauber beenden
+          const prev = activeNotes.get(key);
+          if (prev) {
+            sendToOutput([0x80 | prev.channel, prev.note, 0]);
+          }
+
+          const shiftedNote = clampMidiNote(rawNote + settings.octave * 12);
+          activeNotes.set(key, { channel: outChannel, note: shiftedNote });
+
+          sendToOutput([0x90 | outChannel, shiftedNote, velocity]);
+          appendLog('NOTE ON', `${formatNoteName(shiftedNote)} · v${velocity} · CH ${chDisplay}`, true);
+          return;
+        }
+
+        // Control Change (0xB0)
+        if (type === 0xb0 && data.length >= 3) {
+          if (!settings.passCC) return;
+          const ccNum = data[1] & 0x7f;
+          const ccVal = data[2] & 0x7f;
+          sendToOutput([0xb0 | outChannel, ccNum, ccVal]);
+          appendLog('CC', `#${ccNum} = ${ccVal} · CH ${chDisplay}`);
+          return;
+        }
+
+        // Pitch Bend (0xE0)
+        if (type === 0xe0 && data.length >= 3) {
+          if (!settings.passPitchBend) return;
+          const lsb = data[1] & 0x7f;
+          const msb = data[2] & 0x7f;
+          const bend14 = ((msb << 7) | lsb) - 8192;
+          sendToOutput([0xe0 | outChannel, lsb, msb]);
+          appendLog('PITCH', `${bend14 >= 0 ? '+' : ''}${bend14} · CH ${chDisplay}`);
+          return;
+        }
+
+        // Übrige Channel-Messages (z. B. Aftertouch / Program Change) mit Zielkanal durchreichen
+        const outBytes = Array.from(data);
+        outBytes[0] = type | outChannel;
+        sendToOutput(outBytes);
+      }
+
+      // Daten an den gewählten MIDI-Output schicken
+      function sendToOutput(bytes) {
+        if (!activeOutput) return;
+        try {
+          activeOutput.send(bytes);
+          forwardedCount += 1;
+          el.msgCount.textContent = String(forwardedCount);
+          pulseLed('out');
+        } catch (err) {
+          el.bridgeStatus.textContent = `Sendefehler: ${err.message || err}`;
+        }
+      }
+
+      // Passenden Port suchen: zuerst gemerkter Name, danach Regex
+      function findBestPort(ports, savedName, regex) {
+        if (savedName) {
+          const exact = ports.find((p) => (p.name || '') === savedName);
+          if (exact) return { port: exact, reason: 'gemerkt' };
+        }
+        const byRegex = ports.find((p) => regex.test(`${p.name || ''} ${p.manufacturer || ''}`));
+        if (byRegex) return { port: byRegex, reason: 'auto' };
+        return { port: null, reason: '' };
+      }
+
+      // Input-Listener sauber umhängen
+      function attachInput(port, badgeText) {
+        if (activeInput && activeInput !== port) {
+          activeInput.onmidimessage = null;
+        }
+        activeInput = port || null;
+        if (activeInput) {
+          activeInput.onmidimessage = handleMidiMessage;
+          el.selectInput.value = activeInput.id;
+          el.inputMatchBadge.textContent = badgeText || 'aktiv';
+        } else {
+          el.selectInput.value = '';
+          el.inputMatchBadge.textContent = 'nicht verbunden';
+        }
+      }
+
+      function attachOutput(port, badgeText) {
+        activeOutput = port || null;
+        if (activeOutput) {
+          el.selectOutput.value = activeOutput.id;
+          el.outputMatchBadge.textContent = badgeText || 'aktiv';
+        } else {
+          el.selectOutput.value = '';
+          el.outputMatchBadge.textContent = 'nicht verbunden';
+        }
+      }
+
+      // Dropdowns aktualisieren und bei Bedarf automatisch verbinden
+      function refreshPorts(allowAutoMatch) {
+        if (!midiAccess) return;
+
+        const inputs = Array.from(midiAccess.inputs.values());
+        const outputs = Array.from(midiAccess.outputs.values());
+
+        el.selectInput.innerHTML = '<option value="">— Kein MIDI-Input —</option>';
+        for (const inp of inputs) {
+          const opt = document.createElement('option');
+          opt.value = inp.id;
+          opt.textContent = inp.name || `Input ${inp.id}`;
+          el.selectInput.appendChild(opt);
+        }
+
+        el.selectOutput.innerHTML = '<option value="">— Kein MIDI-Output —</option>';
+        for (const out of outputs) {
+          const opt = document.createElement('option');
+          opt.value = out.id;
+          opt.textContent = out.name || `Output ${out.id}`;
+          el.selectOutput.appendChild(opt);
+        }
+
+        const inputStillPresent = activeInput && inputs.some((p) => p.id === activeInput.id);
+        const outputStillPresent = activeOutput && outputs.some((p) => p.id === activeOutput.id);
+
+        if (inputStillPresent) {
+          attachInput(activeInput, el.inputMatchBadge.textContent);
+        } else if (allowAutoMatch) {
+          const match = findBestPort(inputs, settings.inputName, TOUCHME_REGEX);
+          attachInput(match.port, match.reason);
+        } else {
+          attachInput(null, '');
+        }
+
+        if (outputStillPresent) {
+          attachOutput(activeOutput, el.outputMatchBadge.textContent);
+        } else if (allowAutoMatch) {
+          const match = findBestPort(outputs, settings.outputName, EP133_REGEX);
+          attachOutput(match.port, match.reason);
+        } else {
+          attachOutput(null, '');
+        }
+
+        updateBridgeStatus();
+      }
+
+      function updateBridgeStatus() {
+        if (!midiAccess) {
+          el.bridgeStatus.textContent = 'Bereit. Tippe auf „MIDI starten“.';
+          return;
+        }
+        if (activeInput && activeOutput) {
+          el.bridgeStatus.textContent = `Verbunden: ${activeInput.name || 'Input'} → ${activeOutput.name || 'Output'}`;
+          return;
+        }
+        if (!activeInput && !activeOutput) {
+          el.bridgeStatus.textContent = 'Warte auf TouchMe und EP-133 am USB-Hub …';
+          return;
+        }
+        if (!activeInput) {
+          el.bridgeStatus.textContent = 'Output bereit. TouchMe (Input) fehlt noch.';
+          return;
+        }
+        el.bridgeStatus.textContent = 'Input bereit. EP-133 (Output) fehlt noch.';
+      }
+
+      // Web MIDI per User-Gesture starten
+      async function startMidi() {
+        if (!checkEnvironment()) return;
+
+        el.btnStart.disabled = true;
+        el.bridgeStatus.textContent = 'Frage USB-MIDI-Zugriff an …';
+
+        try {
+          midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+          midiAccess.onstatechange = (ev) => {
+            const port = ev.port;
+            if (port) {
+              appendLog(
+                port.state === 'connected' ? 'USB +' : 'USB −',
+                `${port.type.toUpperCase()}: ${port.name || port.id}`
+              );
+            }
+            refreshPorts(settings.autoReconnect);
+          };
+
+          refreshPorts(true);
+          el.btnStart.textContent = 'Ports neu scannen';
+        } catch (err) {
+          el.bridgeStatus.textContent = `MIDI-Zugriff fehlgeschlagen: ${err.message || err}`;
+        } finally {
+          el.btnStart.disabled = false;
+        }
+      }
+
+      // Panic: getrackte Noten beenden + CC 120/123 auf allen 16 Kanälen
+      function triggerPanic() {
+        if (!activeOutput) {
+          el.bridgeStatus.textContent = 'Kein MIDI-Output verbunden.';
+          return;
+        }
+
+        for (const tracked of activeNotes.values()) {
+          sendToOutput([0x80 | tracked.channel, tracked.note, 0]);
+        }
+        activeNotes.clear();
+
+        for (let ch = 0; ch < 16; ch += 1) {
+          sendToOutput([0xb0 | ch, 123, 0]); // All Notes Off
+          sendToOutput([0xb0 | ch, 120, 0]); // All Sound Off
+        }
+        appendLog('PANIC', 'CC 123 + CC 120 auf CH 1–16', true);
+      }
+
+      // Test-Note C3 (MIDI 48) zum Prüfen des EP-133 ohne TouchMe
+      function sendTestNote() {
+        if (!activeOutput) {
+          el.bridgeStatus.textContent = 'Kein MIDI-Output verbunden.';
+          return;
+        }
+        const ch = resolveOutputChannel(0);
+        const note = clampMidiNote(48 + settings.octave * 12);
+        sendToOutput([0x90 | ch, note, 108]);
+        appendLog('TEST ON', `${formatNoteName(note)} · CH ${ch + 1}`, true);
+
+        setTimeout(() => {
+          sendToOutput([0x80 | ch, note, 0]);
+          appendLog('TEST OFF', `${formatNoteName(note)} · CH ${ch + 1}`);
+        }, 220);
+      }
+
+      // Screen Wake Lock anfordern oder freigeben
+      function updateWakeLockUI(active, noteText = '') {
+        el.btnWakeLock.setAttribute('aria-pressed', active ? 'true' : 'false');
+        el.btnWakeLock.textContent = active ? 'Display wach: AN' : 'Display wach: AUS';
+        el.btnWakeLock.classList.toggle('bg-ink', active);
+        el.btnWakeLock.classList.toggle('text-chassis', active);
+        el.btnWakeLock.classList.toggle('bg-well', !active);
+        el.btnWakeLock.classList.toggle('text-ink', !active);
+
+        if (noteText) {
+          el.wakeLockNote.textContent = noteText;
+          el.wakeLockNote.classList.remove('hidden');
+        } else {
+          el.wakeLockNote.classList.add('hidden');
+        }
+      }
+
+      async function requestWakeLock() {
+        if (!('wakeLock' in navigator) || typeof navigator.wakeLock.request !== 'function') {
+          wakeLockWanted = false;
+          updateWakeLockUI(false, 'Wake Lock wird hier nicht unterstützt — Display-Timeout in Android hochsetzen.');
+          return;
+        }
+        try {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => {
+            wakeLockSentinel = null;
+            if (!wakeLockWanted) {
+              updateWakeLockUI(false);
+            }
+          });
+          updateWakeLockUI(true);
+        } catch {
+          wakeLockWanted = false;
+          updateWakeLockUI(false, 'Wake Lock abgelehnt (z. B. Energiesparmodus). Display-Timeout manuell erhöhen.');
+        }
+      }
+
+      async function toggleWakeLock() {
+        if (wakeLockWanted) {
+          wakeLockWanted = false;
+          if (wakeLockSentinel) {
+            try {
+              await wakeLockSentinel.release();
+            } catch {
+              // Ignorieren
+            }
+            wakeLockSentinel = null;
+          }
+          updateWakeLockUI(false);
+          return;
+        }
+        wakeLockWanted = true;
+        await requestWakeLock();
+      }
+
+      // Wake Lock nach Tab-Wechsel wieder aufnehmen
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && wakeLockWanted && !wakeLockSentinel) {
+          requestWakeLock();
+        }
+      });
+
+      // Events verdrahten
+      el.btnStart.addEventListener('click', () => {
+        if (!midiAccess) {
+          startMidi();
+        } else {
+          refreshPorts(true);
+        }
+      });
+
+      el.btnWakeLock.addEventListener('click', toggleWakeLock);
+
+      el.selectInput.addEventListener('change', () => {
+        if (!midiAccess) return;
+        const port = midiAccess.inputs.get(el.selectInput.value) || null;
+        attachInput(port, port ? 'manuell' : '');
+        settings.inputName = port ? (port.name || '') : '';
+        saveSettings();
+        updateBridgeStatus();
+      });
+
+      el.selectOutput.addEventListener('change', () => {
+        if (!midiAccess) return;
+        const port = midiAccess.outputs.get(el.selectOutput.value) || null;
+        attachOutput(port, port ? 'manuell' : '');
+        settings.outputName = port ? (port.name || '') : '';
+        saveSettings();
+        updateBridgeStatus();
+      });
+
+      el.selectChannel.addEventListener('change', () => {
+        settings.targetChannel = el.selectChannel.value;
+        saveSettings();
+      });
+
+      el.btnOctDown.addEventListener('click', () => {
+        settings.octave = Math.max(-3, settings.octave - 1);
+        syncSettingsUI();
+        saveSettings();
+      });
+
+      el.btnOctUp.addEventListener('click', () => {
+        settings.octave = Math.min(3, settings.octave + 1);
+        syncSettingsUI();
+        saveSettings();
+      });
+
+      el.chkPitchBend.addEventListener('change', () => {
+        settings.passPitchBend = el.chkPitchBend.checked;
+        saveSettings();
+      });
+
+      el.chkCC.addEventListener('change', () => {
+        settings.passCC = el.chkCC.checked;
+        saveSettings();
+      });
+
+      el.chkAutoReconnect.addEventListener('change', () => {
+        settings.autoReconnect = el.chkAutoReconnect.checked;
+        saveSettings();
+      });
+
+      el.btnTestNote.addEventListener('click', sendTestNote);
+      el.btnPanic.addEventListener('click', triggerPanic);
+      el.btnClearLog.addEventListener('click', resetLogPlaceholder);
+
+      // Initialisierung
+      initChannelSelect();
+      syncSettingsUI();
+      resetLogPlaceholder();
+      checkEnvironment();
+    })();
+  </script>
+</body>
+</html>
