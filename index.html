@@ -570,6 +570,164 @@
           </button>
         </div>
       </section>
+
+      <!-- EP-133 USB-Audio Live-Send (OS 2.5+) -->
+      <section id="usb-send-panel" class="hw-card usb-send-panel">
+        <div class="row-between">
+          <h2 class="section-title" data-i18n="slicer.usbTitle">EP-133 USB-Audio Live-Send</h2>
+          <span class="usb-badge tabular" data-i18n="slicer.usbBadge">OS 2.5+ · USB-C</span>
+        </div>
+
+        <!-- Stummer Countdown-Selector -->
+        <div class="field-group">
+          <span class="field-label" data-i18n="slicer.usbCountdownLabel">Stummer Countdown</span>
+          <div id="usb-countdown-group" class="grid-4-compact" role="group">
+            <button type="button" class="btn btn-well btn-compact usb-cd-btn tabular" data-countdown="0" aria-pressed="false">
+              0s
+            </button>
+            <button type="button" class="btn btn-well btn-compact usb-cd-btn tabular" data-countdown="2" aria-pressed="false">
+              2s
+            </button>
+            <button type="button" class="btn btn-ink btn-compact usb-cd-btn tabular" data-countdown="3" aria-pressed="true">
+              3s
+            </button>
+            <button type="button" class="btn btn-well btn-compact usb-cd-btn tabular" data-countdown="5" aria-pressed="false">
+              5s
+            </button>
+          </div>
+          <p class="note-text" data-i18n="slicer.usbCountdownHint">
+            Rein visuell &amp; absolut stumm — kein Piepton stört EP-133 Threshold oder Aufnahme.
+          </p>
+        </div>
+
+        <!-- Audio-Output-Auswahl (nur bei AudioContext.prototype.setSinkId sichtbar) -->
+        <div id="usb-sink-row" class="field-group is-hidden">
+          <div class="field-header">
+            <label for="select-usb-output" class="field-label" data-i18n="slicer.usbOutputLabel">
+              Audio-Ausgang (USB-C)
+            </label>
+            <span id="usb-output-badge" class="field-badge" data-i18n="slicer.usbOutputStandardBadge">
+              Standard
+            </span>
+          </div>
+          <div class="usb-sink-controls">
+            <select id="select-usb-output" class="field-select">
+              <option value="" data-i18n="slicer.usbOutputDefault">System-Standard</option>
+            </select>
+            <button
+              id="btn-usb-refresh-outputs"
+              type="button"
+              class="btn btn-well btn-icon"
+              aria-label="Audio-Ausgänge neu laden"
+              title="Audio-Ausgänge neu laden"
+              data-i18n-aria="slicer.usbOutputRefreshAria"
+              data-i18n-title="slicer.usbOutputRefreshAria"
+            >
+              ↻
+            </button>
+          </div>
+        </div>
+
+        <p id="usb-sink-fallback" class="usb-fallback-note note-text" data-i18n="slicer.usbOutputSystemNote">
+          USB-C-Audio wird auf diesem Gerät automatisch vom Betriebssystem geroutet (EP-133 einfach per USB-C anschließen).
+        </p>
+
+        <!-- Live-Status- & Fortschrittsanzeige -->
+        <div id="usb-live-display" class="usb-live-display" role="status" aria-live="polite">
+          <div class="usb-live-display__top">
+            <div class="usb-live-display__label-wrap">
+              <span id="usb-live-dot" class="usb-live-dot" aria-hidden="true"></span>
+              <span id="usb-live-status" class="usb-live-status" data-i18n="slicer.usbLiveIdle">
+                BEREIT · Kein Signal
+              </span>
+            </div>
+            <div id="usb-live-counter" class="usb-live-counter tabular">—</div>
+          </div>
+          <div class="usb-progress-track">
+            <div id="usb-progress-bar" class="usb-progress-bar"></div>
+          </div>
+          <button id="btn-usb-stop" type="button" class="btn btn-well btn-compact usb-stop-btn" disabled data-i18n="slicer.usbBtnStop">
+            ■ Stopp / Abbrechen
+          </button>
+        </div>
+
+        <!-- Haupt-Buttons -->
+        <div class="grid-1-sm-2">
+          <button id="btn-usb-send-sel" type="button" class="btn btn-signal" disabled data-i18n="slicer.usbBtnSendSel">
+            Auswahl per USB senden
+          </button>
+          <button id="btn-usb-test-tone" type="button" class="btn btn-well" data-i18n="slicer.usbBtnTestTone">
+            Pegel-Test (-6 dB)
+          </button>
+        </div>
+
+        <!-- Kit-Assistent (Slice für Slice) -->
+        <div class="usb-kit-box">
+          <div class="row-between">
+            <span class="field-label" data-i18n="slicer.usbKitTitle">Kit-Assistent (Slice für Slice)</span>
+            <span id="usb-kit-progress" class="count-badge tabular">0 / 0</span>
+          </div>
+
+          <div class="usb-kit-nav">
+            <button
+              id="btn-usb-kit-prev"
+              type="button"
+              class="btn btn-well btn-icon"
+              aria-label="Vorheriger Slice"
+              data-i18n-aria="slicer.usbKitPrevAria"
+              disabled
+            >
+              ◀
+            </button>
+            <div id="usb-kit-current" class="usb-kit-current tabular" data-i18n="slicer.usbKitEmpty">
+              Erst Auto-Analyse starten
+            </div>
+            <button
+              id="btn-usb-kit-next"
+              type="button"
+              class="btn btn-well btn-icon"
+              aria-label="Nächster Slice"
+              data-i18n-aria="slicer.usbKitNextAria"
+              disabled
+            >
+              ▶
+            </button>
+          </div>
+
+          <div class="usb-kit-actions">
+            <button
+              id="btn-usb-kit-send-next"
+              type="button"
+              class="btn btn-ok usb-kit-send-btn"
+              disabled
+              data-i18n="slicer.usbKitSendNext"
+            >
+              Slice senden &amp; weiter
+            </button>
+            <button
+              id="btn-usb-kit-reset"
+              type="button"
+              class="btn btn-well btn-compact"
+              disabled
+              data-i18n="slicer.usbKitReset"
+            >
+              Kit-Status zurücksetzen
+            </button>
+          </div>
+        </div>
+
+        <!-- Einklappbare Kurzanleitung -->
+        <details class="usb-guide">
+          <summary class="usb-guide__summary" data-i18n="slicer.usbGuideSummary">
+            Kurzanleitung: EP-133 USB-Sampling (OS 2.5+)
+          </summary>
+          <ol class="usb-guide__list">
+            <li data-i18n="slicer.usbGuideStep1">EP-133 (ab OS 2.5) per USB-C verbinden.</li>
+            <li data-i18n="slicer.usbGuideStep2">Am EP-133 einmalig SHIFT + ERASE → 510 (smp.usb.rec) wählen (511 für Monitoring).</li>
+            <li data-i18n="slicer.usbGuideStep3">SAMPLE drücken → hier „Senden“ tippen → während des stummen Countdowns das Ziel-Pad halten (oder SHIFT + Pad Hands-Free).</li>
+          </ol>
+        </details>
+      </section>
     </section>
 
   </div>

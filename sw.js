@@ -1,4 +1,4 @@
-const CACHE_NAME = 'touchme-ep133-v2';
+const CACHE_NAME = 'touchme-ep133-v3';
 
 const PRECACHE_ASSETS = [
   './',
@@ -16,6 +16,7 @@ const PRECACHE_ASSETS = [
   './src/midi-bridge-ui.js',
   './src/wav-zip.js',
   './src/audio-analyzer.js',
+  './src/usb-audio-core.js',
   './src/sample-slicer-ui.js'
 ];
 

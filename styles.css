@@ -619,6 +619,7 @@ select {
 
 .field-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -1151,3 +1152,276 @@ select {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* ========================================================= */
+/* EP-133 USB-AUDIO LIVE-SEND PANEL                          */
+/* ========================================================= */
+
+.usb-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--ink);
+  color: var(--chassis);
+  border-radius: var(--radius-md);
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.grid-4-compact {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.usb-sink-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.usb-sink-controls .field-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.usb-sink-controls .btn-icon {
+  flex-shrink: 0;
+}
+
+.usb-fallback-note {
+  background: var(--well);
+  border: 1px solid var(--ink-25);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+}
+
+.usb-live-display {
+  background: var(--ink);
+  color: var(--chassis);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-lg);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.usb-live-display__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.usb-live-display__label-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.usb-live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--chassis-50);
+  flex-shrink: 0;
+  transition: background-color 0.12s ease;
+}
+
+.usb-live-display.is-countdown .usb-live-dot {
+  background: var(--signal);
+  animation: pulse-rec 0.8s ease-in-out infinite;
+}
+
+.usb-live-display.is-sending .usb-live-dot {
+  background: var(--ok);
+  animation: pulse-rec 0.6s ease-in-out infinite;
+}
+
+.usb-live-display.is-done .usb-live-dot {
+  background: var(--ok);
+}
+
+.usb-live-status {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  word-break: break-word;
+}
+
+.usb-live-counter {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--chassis);
+  flex-shrink: 0;
+  min-width: 36px;
+  text-align: right;
+}
+
+.usb-live-display.is-countdown .usb-live-counter {
+  color: var(--signal);
+  font-size: 28px;
+}
+
+.usb-live-display.is-sending .usb-live-counter {
+  color: var(--ok);
+  font-size: 15px;
+}
+
+.usb-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--chassis-12);
+  border: 1px solid var(--chassis-50);
+  overflow: hidden;
+}
+
+.usb-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--signal);
+  transition: width 60ms linear, background-color 0.12s ease;
+}
+
+.usb-live-display.is-sending .usb-progress-bar,
+.usb-live-display.is-done .usb-progress-bar {
+  background: var(--ok);
+}
+
+.usb-stop-btn {
+  width: 100%;
+  background: var(--chassis);
+  color: var(--ink);
+  border-color: var(--chassis);
+}
+
+.usb-stop-btn:disabled {
+  background: var(--chassis-12);
+  color: var(--chassis-50);
+  border-color: var(--chassis-50);
+  opacity: 0.55;
+}
+
+/* Kit-Assistent */
+.usb-kit-box {
+  background: var(--well);
+  border: 1px solid var(--ink-35);
+  border-radius: var(--radius-lg);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.usb-kit-nav {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  gap: 8px;
+  align-items: center;
+}
+
+.usb-kit-current {
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--ink);
+  background: var(--panel);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  word-break: break-word;
+}
+
+.usb-kit-current.is-sent {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.usb-kit-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .usb-kit-actions {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .usb-kit-send-btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* Einklappbare Kurzanleitung */
+.usb-guide {
+  background: var(--chassis);
+  border: 1px solid var(--ink-35);
+  border-radius: var(--radius-lg);
+  padding: 0;
+  overflow: hidden;
+}
+
+.usb-guide__summary {
+  min-height: 48px;
+  padding: 12px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  list-style: none;
+  user-select: none;
+}
+
+.usb-guide__summary::-webkit-details-marker {
+  display: none;
+}
+
+.usb-guide__summary::after {
+  content: '+';
+  font-size: 16px;
+  line-height: 1;
+  color: var(--signal);
+  flex-shrink: 0;
+}
+
+.usb-guide[open] .usb-guide__summary::after {
+  content: '−';
+}
+
+.usb-guide__list {
+  margin: 0;
+  padding: 0 14px 12px 30px;
+  border-top: 1px solid var(--ink-15);
+  padding-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: break-word;
+}
+
