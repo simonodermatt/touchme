@@ -1,4 +1,4 @@
-const CACHE_NAME = 'touchme-ep133-v1';
+const CACHE_NAME = 'touchme-ep133-v2';
 
 const PRECACHE_ASSETS = [
   './',

@@ -15,8 +15,8 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 
-test('SUPPORTED_LANGUAGES contains all 8 offline languages', () => {
-  assert.deepEqual(SUPPORTED_LANGUAGES, ['de', 'en', 'fr', 'it', 'es', 'pt', 'nl', 'ja']);
+test('SUPPORTED_LANGUAGES contains all 10 offline languages', () => {
+  assert.deepEqual(SUPPORTED_LANGUAGES, ['de', 'en', 'fr', 'it', 'es', 'pt', 'nl', 'ja', 'ru', 'uk']);
 });
 
 test('detectDeviceLanguage normalizes regional codes and falls back to en', () => {
@@ -28,10 +28,16 @@ test('detectDeviceLanguage normalizes regional codes and falls back to en', () =
   assert.equal(detectDeviceLanguage(['pt-BR']), 'pt');
   assert.equal(detectDeviceLanguage(['nl-NL']), 'nl');
   assert.equal(detectDeviceLanguage(['ja-JP']), 'ja');
+  assert.equal(detectDeviceLanguage(['ru-RU']), 'ru');
+  assert.equal(detectDeviceLanguage(['uk-UA']), 'uk');
+  assert.equal(detectDeviceLanguage(['uk_UA']), 'uk');
+  assert.equal(detectDeviceLanguage(['ua-UA']), 'uk');
   assert.equal(detectDeviceLanguage(['pt_BR']), 'pt');
 
   // Prioritized list skips unsupported entries
   assert.equal(detectDeviceLanguage(['zh-CN', 'ko-KR', 'de-AT', 'en-US']), 'de');
+  assert.equal(detectDeviceLanguage(['zh-CN', 'uk-UA', 'en-US']), 'uk');
+  assert.equal(detectDeviceLanguage(['zh-CN', 'ru-RU', 'en-US']), 'ru');
 
   // Unknown language falls back to English
   assert.equal(detectDeviceLanguage(['zh-CN', 'ar-SA']), 'en');
@@ -63,6 +69,14 @@ test('translate interpolates {var} placeholders and falls back cleanly', () => {
     '8 スライス'
   );
   assert.equal(
+    translate('ru', 'bridge.channelNum', { num: 3 }),
+    'Канал 3'
+  );
+  assert.equal(
+    translate('uk', 'slicer.slicesCount', { count: 4 }),
+    '4 слайсів'
+  );
+  assert.equal(
     translate('fr', 'lang.autoOption', { lang: 'FR' }),
     'Auto (FR)'
   );
@@ -83,7 +97,7 @@ test('translate interpolates {var} placeholders and falls back cleanly', () => {
   );
 });
 
-test('all 8 languages have identical, complete, non-empty translation keys and placeholders', () => {
+test('all 10 languages have identical, complete, non-empty translation keys and placeholders', () => {
   const baseKeys = Object.keys(TRANSLATIONS.en).sort();
   assert.ok(baseKeys.length > 80, `Expected comprehensive dictionary, got ${baseKeys.length} keys`);
 
@@ -126,7 +140,7 @@ test('all data-i18n attributes in index.html exist in TRANSLATIONS', () => {
   }
 });
 
-test('all i18n keys referenced in src/*.js exist in all 8 languages', () => {
+test('all i18n keys referenced in src/*.js exist in all 10 languages', () => {
   const srcDir = path.join(repoRoot, 'src');
   const jsFiles = fs.readdirSync(srcDir).filter((f) => f.endsWith('.js') && f !== 'i18n.js');
   const referencedKeys = new Set();
