@@ -10,6 +10,7 @@ import {
   findBestPort,
   processMidiMessage
 } from './midi-core.js';
+import { t, onLanguageChange } from './i18n.js';
 
 const MAX_LOG_ROWS = 40;
 
@@ -22,6 +23,13 @@ export function initMidiBridge() {
   let wakeLockWanted = false;
   let ledInTimer = null;
   let ledOutTimer = null;
+
+  // Logischer UI-Zustand für Live-Übersetzung bei Sprachwechsel
+  let inputBadgeReason = 'disconnected';
+  let outputBadgeReason = 'disconnected';
+  let statusState = { key: 'bridge.statusReady', params: {} };
+  let wakeLockState = { active: false, noteKey: null };
+  let envWarningKey = null;
 
   const activeNotes = new Map();
 
@@ -72,13 +80,50 @@ export function initMidiBridge() {
     }
   }
 
+  function translateBadge(reason) {
+    switch (reason) {
+      case 'auto':
+        return t('bridge.badgeAuto');
+      case 'gemerkt':
+      case 'saved':
+        return t('bridge.badgeSaved');
+      case 'manuell':
+      case 'manual':
+        return t('bridge.badgeManual');
+      case 'aktiv':
+      case 'active':
+        return t('bridge.badgeActive');
+      default:
+        return t('bridge.badgeDisconnected');
+    }
+  }
+
+  function setStatus(key, params = {}) {
+    statusState = { key, params };
+    el.bridgeStatus.textContent = t(key, params);
+  }
+
+  function renderStartButton() {
+    el.btnStart.textContent = midiAccess ? t('bridge.btnRescan') : t('bridge.btnStart');
+  }
+
   function initChannelSelect() {
+    const currentVal = settings.targetChannel;
+    el.selectChannel.innerHTML = '';
+
+    const origOpt = document.createElement('option');
+    origOpt.value = 'original';
+    origOpt.textContent = t('bridge.channelOriginal');
+    el.selectChannel.appendChild(origOpt);
+
     for (let ch = 1; ch <= 16; ch += 1) {
       const opt = document.createElement('option');
       opt.value = String(ch);
-      opt.textContent = `Kanal ${ch}`;
+      opt.textContent = t('bridge.channelNum', { num: ch });
       el.selectChannel.appendChild(opt);
     }
+
+    el.selectChannel.value = currentVal;
   }
 
   function syncSettingsUI() {
@@ -89,47 +134,52 @@ export function initMidiBridge() {
     el.chkAutoReconnect.checked = settings.autoReconnect;
   }
 
+  function renderEnvWarning() {
+    if (!envWarningKey) {
+      el.envWarning.classList.add('is-hidden');
+      return;
+    }
+    el.envWarning.classList.remove('is-hidden');
+    el.envWarningText.textContent = t(envWarningKey);
+  }
+
   function checkEnvironment() {
     const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
     const secureOk = window.isSecureContext || isLocalhost;
     const midiOk = typeof navigator.requestMIDIAccess === 'function';
 
     if (!secureOk) {
-      el.envWarning.classList.remove('hidden');
-      el.envWarningText.textContent =
-        'Web MIDI braucht HTTPS oder localhost. Öffne diese Datei nicht über file:// oder unverschlüsseltes HTTP, sondern über HTTPS (z. B. GitHub Pages) oder einen lokalen Server.';
+      envWarningKey = 'bridge.envWarningInsecure';
+      renderEnvWarning();
       return false;
     }
 
     if (!midiOk) {
-      el.envWarning.classList.remove('hidden');
-      el.envWarningText.textContent =
-        'Dieser Browser unterstützt Web MIDI nicht. Auf Android funktioniert es am zuverlässigsten in Google Chrome.';
+      envWarningKey = 'bridge.envWarningUnsupported';
+      renderEnvWarning();
       return false;
     }
 
-    el.envWarning.classList.add('hidden');
+    envWarningKey = null;
+    renderEnvWarning();
     return true;
   }
 
   function pulseLed(which) {
     const isIn = which === 'in';
     const node = isIn ? el.ledIn : el.ledOut;
-    const activeClass = isIn ? 'bg-signal' : 'bg-ok';
-    node.classList.remove('bg-ink/25');
+    const activeClass = isIn ? 'is-in-active' : 'is-out-active';
     node.classList.add(activeClass);
 
     if (isIn) {
       clearTimeout(ledInTimer);
       ledInTimer = setTimeout(() => {
         node.classList.remove(activeClass);
-        node.classList.add('bg-ink/25');
       }, 95);
     } else {
       clearTimeout(ledOutTimer);
       ledOutTimer = setTimeout(() => {
         node.classList.remove(activeClass);
-        node.classList.add('bg-ink/25');
       }, 95);
     }
   }
@@ -141,14 +191,14 @@ export function initMidiBridge() {
     const now = new Date();
     const ts = now.toTimeString().slice(0, 8);
     const row = document.createElement('div');
-    row.className = 'flex items-baseline justify-between gap-2 border-b border-chassis/10 pb-1';
+    row.className = 'midi-log__row';
 
     const left = document.createElement('span');
-    left.className = accent ? 'text-signal font-semibold' : 'text-chassis';
+    left.className = accent ? 'midi-log__detail is-accent' : 'midi-log__detail';
     left.textContent = `${label} · ${detail}`;
 
     const right = document.createElement('span');
-    right.className = 'text-chassis/50 text-[10px] shrink-0 tabular-nums';
+    right.className = 'midi-log__ts tabular';
     right.textContent = ts;
 
     row.append(left, right);
@@ -160,7 +210,12 @@ export function initMidiBridge() {
   }
 
   function resetLogPlaceholder() {
-    el.midiLog.innerHTML = '<div data-placeholder="1" class="text-chassis/60">Noch keine MIDI-Signale.</div>';
+    el.midiLog.innerHTML = '';
+    const empty = document.createElement('div');
+    empty.dataset.placeholder = '1';
+    empty.className = 'midi-log__empty';
+    empty.textContent = t('bridge.logEmpty');
+    el.midiLog.appendChild(empty);
   }
 
   function sendToOutput(bytes) {
@@ -171,7 +226,7 @@ export function initMidiBridge() {
       el.msgCount.textContent = String(forwardedCount);
       pulseLed('out');
     } catch (err) {
-      el.bridgeStatus.textContent = `Sendefehler: ${err.message || err}`;
+      setStatus('bridge.statusSendError', { error: err.message || String(err) });
     }
   }
 
@@ -189,7 +244,12 @@ export function initMidiBridge() {
     }
   }
 
-  function attachInput(port, badgeText) {
+  function renderPortBadges() {
+    el.inputMatchBadge.textContent = translateBadge(inputBadgeReason);
+    el.outputMatchBadge.textContent = translateBadge(outputBadgeReason);
+  }
+
+  function attachInput(port, reason) {
     if (activeInput && activeInput !== port) {
       activeInput.onmidimessage = null;
     }
@@ -197,22 +257,31 @@ export function initMidiBridge() {
     if (activeInput) {
       activeInput.onmidimessage = handleMidiMessage;
       el.selectInput.value = activeInput.id;
-      el.inputMatchBadge.textContent = badgeText || 'aktiv';
+      inputBadgeReason = reason || 'active';
     } else {
       el.selectInput.value = '';
-      el.inputMatchBadge.textContent = 'nicht verbunden';
+      inputBadgeReason = 'disconnected';
     }
+    renderPortBadges();
   }
 
-  function attachOutput(port, badgeText) {
+  function attachOutput(port, reason) {
     activeOutput = port || null;
     if (activeOutput) {
       el.selectOutput.value = activeOutput.id;
-      el.outputMatchBadge.textContent = badgeText || 'aktiv';
+      outputBadgeReason = reason || 'active';
     } else {
       el.selectOutput.value = '';
-      el.outputMatchBadge.textContent = 'nicht verbunden';
+      outputBadgeReason = 'disconnected';
     }
+    renderPortBadges();
+  }
+
+  function updateEmptyPortOptions() {
+    const firstIn = el.selectInput.querySelector('option[value=""]');
+    if (firstIn) firstIn.textContent = t('bridge.noInputOption');
+    const firstOut = el.selectOutput.querySelector('option[value=""]');
+    if (firstOut) firstOut.textContent = t('bridge.noOutputOption');
   }
 
   function refreshPorts(allowAutoMatch) {
@@ -221,7 +290,11 @@ export function initMidiBridge() {
     const inputs = Array.from(midiAccess.inputs.values());
     const outputs = Array.from(midiAccess.outputs.values());
 
-    el.selectInput.innerHTML = '<option value="">— Kein MIDI-Input —</option>';
+    el.selectInput.innerHTML = '';
+    const emptyIn = document.createElement('option');
+    emptyIn.value = '';
+    emptyIn.textContent = t('bridge.noInputOption');
+    el.selectInput.appendChild(emptyIn);
     for (const inp of inputs) {
       const opt = document.createElement('option');
       opt.value = inp.id;
@@ -229,7 +302,11 @@ export function initMidiBridge() {
       el.selectInput.appendChild(opt);
     }
 
-    el.selectOutput.innerHTML = '<option value="">— Kein MIDI-Output —</option>';
+    el.selectOutput.innerHTML = '';
+    const emptyOut = document.createElement('option');
+    emptyOut.value = '';
+    emptyOut.textContent = t('bridge.noOutputOption');
+    el.selectOutput.appendChild(emptyOut);
     for (const out of outputs) {
       const opt = document.createElement('option');
       opt.value = out.id;
@@ -241,7 +318,7 @@ export function initMidiBridge() {
     const outputStillPresent = activeOutput && outputs.some((p) => p.id === activeOutput.id);
 
     if (inputStillPresent) {
-      attachInput(activeInput, el.inputMatchBadge.textContent);
+      attachInput(activeInput, inputBadgeReason);
     } else if (allowAutoMatch) {
       const match = findBestPort(inputs, settings.inputName, TOUCHME_REGEX);
       attachInput(match.port, match.reason);
@@ -250,7 +327,7 @@ export function initMidiBridge() {
     }
 
     if (outputStillPresent) {
-      attachOutput(activeOutput, el.outputMatchBadge.textContent);
+      attachOutput(activeOutput, outputBadgeReason);
     } else if (allowAutoMatch) {
       const match = findBestPort(outputs, settings.outputName, EP133_REGEX);
       attachOutput(match.port, match.reason);
@@ -263,29 +340,32 @@ export function initMidiBridge() {
 
   function updateBridgeStatus() {
     if (!midiAccess) {
-      el.bridgeStatus.textContent = 'Bereit. Tippe auf „MIDI starten“.';
+      setStatus('bridge.statusReady');
       return;
     }
     if (activeInput && activeOutput) {
-      el.bridgeStatus.textContent = `Verbunden: ${activeInput.name || 'Input'} → ${activeOutput.name || 'Output'}`;
+      setStatus('bridge.statusConnected', {
+        input: activeInput.name || 'Input',
+        output: activeOutput.name || 'Output'
+      });
       return;
     }
     if (!activeInput && !activeOutput) {
-      el.bridgeStatus.textContent = 'Warte auf TouchMe und EP-133 am USB-Hub …';
+      setStatus('bridge.statusWaitingBoth');
       return;
     }
     if (!activeInput) {
-      el.bridgeStatus.textContent = 'Output bereit. TouchMe (Input) fehlt noch.';
+      setStatus('bridge.statusWaitingInput');
       return;
     }
-    el.bridgeStatus.textContent = 'Input bereit. EP-133 (Output) fehlt noch.';
+    setStatus('bridge.statusWaitingOutput');
   }
 
   async function startMidi() {
     if (!checkEnvironment()) return;
 
     el.btnStart.disabled = true;
-    el.bridgeStatus.textContent = 'Frage USB-MIDI-Zugriff an …';
+    setStatus('bridge.statusRequesting');
 
     try {
       midiAccess = await navigator.requestMIDIAccess({ sysex: false });
@@ -301,9 +381,9 @@ export function initMidiBridge() {
       };
 
       refreshPorts(true);
-      el.btnStart.textContent = 'Ports neu scannen';
+      renderStartButton();
     } catch (err) {
-      el.bridgeStatus.textContent = `MIDI-Zugriff fehlgeschlagen: ${err.message || err}`;
+      setStatus('bridge.statusMidiError', { error: err.message || String(err) });
     } finally {
       el.btnStart.disabled = false;
     }
@@ -311,7 +391,7 @@ export function initMidiBridge() {
 
   function triggerPanic() {
     if (!activeOutput) {
-      el.bridgeStatus.textContent = 'Kein MIDI-Output verbunden.';
+      setStatus('bridge.statusNoOutput');
       return;
     }
 
@@ -324,12 +404,12 @@ export function initMidiBridge() {
       sendToOutput([0xb0 | ch, 123, 0]); // All Notes Off
       sendToOutput([0xb0 | ch, 120, 0]); // All Sound Off
     }
-    appendLog('PANIC', 'CC 123 + CC 120 auf CH 1–16', true);
+    appendLog('PANIC', t('bridge.panicLogDetail'), true);
   }
 
   function sendTestNote() {
     if (!activeOutput) {
-      el.bridgeStatus.textContent = 'Kein MIDI-Output verbunden.';
+      setStatus('bridge.statusNoOutput');
       return;
     }
     const ch = resolveOutputChannel(0, settings.targetChannel);
@@ -343,26 +423,30 @@ export function initMidiBridge() {
     }, 220);
   }
 
-  function updateWakeLockUI(active, noteText = '') {
+  function renderWakeLockUI() {
+    const { active, noteKey } = wakeLockState;
     el.btnWakeLock.setAttribute('aria-pressed', active ? 'true' : 'false');
-    el.btnWakeLock.textContent = active ? 'Display wach: AN' : 'Display wach: AUS';
-    el.btnWakeLock.classList.toggle('bg-ink', active);
-    el.btnWakeLock.classList.toggle('text-chassis', active);
-    el.btnWakeLock.classList.toggle('bg-well', !active);
-    el.btnWakeLock.classList.toggle('text-ink', !active);
+    el.btnWakeLock.textContent = active ? t('bridge.wakeLockOn') : t('bridge.wakeLockOff');
+    el.btnWakeLock.classList.toggle('btn-ink', active);
+    el.btnWakeLock.classList.toggle('btn-well', !active);
 
-    if (noteText) {
-      el.wakeLockNote.textContent = noteText;
-      el.wakeLockNote.classList.remove('hidden');
+    if (noteKey) {
+      el.wakeLockNote.textContent = t(noteKey);
+      el.wakeLockNote.classList.remove('is-hidden');
     } else {
-      el.wakeLockNote.classList.add('hidden');
+      el.wakeLockNote.classList.add('is-hidden');
     }
+  }
+
+  function updateWakeLockUI(active, noteKey = null) {
+    wakeLockState = { active, noteKey };
+    renderWakeLockUI();
   }
 
   async function requestWakeLock() {
     if (!('wakeLock' in navigator) || typeof navigator.wakeLock.request !== 'function') {
       wakeLockWanted = false;
-      updateWakeLockUI(false, 'Wake Lock wird hier nicht unterstützt — Display-Timeout in Android hochsetzen.');
+      updateWakeLockUI(false, 'bridge.wakeLockUnsupported');
       return;
     }
     try {
@@ -376,7 +460,7 @@ export function initMidiBridge() {
       updateWakeLockUI(true);
     } catch {
       wakeLockWanted = false;
-      updateWakeLockUI(false, 'Wake Lock abgelehnt (z. B. Energiesparmodus). Display-Timeout manuell erhöhen.');
+      updateWakeLockUI(false, 'bridge.wakeLockDenied');
     }
   }
 
@@ -417,7 +501,7 @@ export function initMidiBridge() {
   el.selectInput.addEventListener('change', () => {
     if (!midiAccess) return;
     const port = midiAccess.inputs.get(el.selectInput.value) || null;
-    attachInput(port, port ? 'manuell' : '');
+    attachInput(port, port ? 'manual' : '');
     settings.inputName = port ? (port.name || '') : '';
     saveSettings();
     updateBridgeStatus();
@@ -426,7 +510,7 @@ export function initMidiBridge() {
   el.selectOutput.addEventListener('change', () => {
     if (!midiAccess) return;
     const port = midiAccess.outputs.get(el.selectOutput.value) || null;
-    attachOutput(port, port ? 'manuell' : '');
+    attachOutput(port, port ? 'manual' : '');
     settings.outputName = port ? (port.name || '') : '';
     saveSettings();
     updateBridgeStatus();
@@ -468,8 +552,25 @@ export function initMidiBridge() {
   el.btnPanic.addEventListener('click', triggerPanic);
   el.btnClearLog.addEventListener('click', resetLogPlaceholder);
 
+  // Alle dynamischen Texte bei Sprachwechsel sofort aktualisieren
+  onLanguageChange(() => {
+    initChannelSelect();
+    updateEmptyPortOptions();
+    renderStartButton();
+    renderPortBadges();
+    renderWakeLockUI();
+    renderEnvWarning();
+    el.bridgeStatus.textContent = t(statusState.key, statusState.params);
+    if (el.midiLog.firstElementChild && el.midiLog.firstElementChild.dataset.placeholder === '1') {
+      el.midiLog.firstElementChild.textContent = t('bridge.logEmpty');
+    }
+  });
+
   initChannelSelect();
   syncSettingsUI();
+  renderStartButton();
+  renderPortBadges();
+  renderWakeLockUI();
   resetLogPlaceholder();
   checkEnvironment();
 }

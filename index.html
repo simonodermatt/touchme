@@ -2,83 +2,106 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ECEBE6" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="TouchMe EP-133" />
   <title>TouchMe → EP-133 Suite (MIDI Bridge &amp; Sample Slicer)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            chassis: '#ECEBE6',
-            panel: '#F5F4F0',
-            well: '#E2E0D8',
-            ink: '#171717',
-            muted: '#5C5B57',
-            signal: '#FF4F17',
-            ok: '#1F9D55'
-          },
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
-          }
-        }
-      }
-    };
-  </script>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
-<body class="bg-chassis text-ink font-sans min-h-screen antialiased selection:bg-signal selection:text-white">
-  <div class="w-full max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6 flex flex-col gap-3">
+<body>
+  <div class="app-shell">
 
     <!-- Gemeinsame Kopfzeile im Teenage-Engineering-Hardware-Design -->
-    <header class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-3">
-      <div class="flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="inline-block w-2.5 h-2.5 rounded-full bg-signal shrink-0"></span>
-            <span id="header-subtitle" class="font-mono text-[11px] uppercase tracking-widest text-muted">
+    <header class="hw-card app-header">
+      <!-- Zeile 1: Titel + IN/OUT-LEDs -->
+      <div class="header-top">
+        <div class="brand-wrap">
+          <div class="brand-meta">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <span id="header-subtitle" class="brand-subtitle" data-i18n="header.subtitleBridge">
               USB-MIDI-ROUTER // 01
             </span>
           </div>
-          <h1 class="text-lg sm:text-xl font-bold tracking-tight truncate mt-0.5">
-            TouchMe → EP-133
-          </h1>
+          <h1 class="brand-title">TouchMe → EP-133</h1>
         </div>
 
-        <!-- Status-LEDs & EP Sample Tool Action -->
-        <div class="flex items-center gap-2 shrink-0 font-mono text-xs">
-          <div class="flex items-center gap-1.5 bg-well border border-ink/30 rounded-md px-2 py-1.5" title="MIDI Input">
-            <span id="led-in" class="w-2.5 h-2.5 rounded-full bg-ink/25 transition-colors duration-75"></span>
+        <div class="led-group">
+          <div class="led-pill" title="MIDI-Eingang" data-i18n-title="header.ledInTitle">
+            <span id="led-in" class="led-dot" aria-hidden="true"></span>
             <span>IN</span>
           </div>
-          <div class="flex items-center gap-1.5 bg-well border border-ink/30 rounded-md px-2 py-1.5" title="MIDI Output">
-            <span id="led-out" class="w-2.5 h-2.5 rounded-full bg-ink/25 transition-colors duration-75"></span>
+          <div class="led-pill" title="MIDI-Ausgang" data-i18n-title="header.ledOutTitle">
+            <span id="led-out" class="led-dot" aria-hidden="true"></span>
             <span>OUT</span>
           </div>
+        </div>
+      </div>
+
+      <!-- Zeile 2: Kompakte Status- & Action-Leiste -->
+      <div class="header-bar">
+        <div
+          id="pwa-net-badge"
+          class="net-pill"
+          role="status"
+          aria-live="polite"
+          title="Online – automatische Cache-Aktualisierung aktiv"
+          data-i18n-title="pwa.onlineTitle"
+        >
+          <span class="net-dot" aria-hidden="true"></span>
+          <span id="pwa-net-label" data-i18n="pwa.online">ONLINE</span>
+        </div>
+
+        <select
+          id="select-language"
+          class="lang-select"
+          aria-label="Sprache wählen"
+          data-i18n-aria="lang.ariaLabel"
+        >
+          <option value="auto">Auto (DE)</option>
+        </select>
+
+        <div class="header-bar-actions">
+          <button
+            id="btn-pwa-install"
+            type="button"
+            class="btn-header btn-header--well is-hidden"
+            title="App auf dem Gerät installieren"
+            data-i18n-title="pwa.installTitle"
+          >
+            <span data-i18n="pwa.install">Install</span>
+          </button>
+
           <a
             href="https://teenage.engineering/apps/ep-sample-tool"
             target="_blank"
             rel="noopener noreferrer"
-            class="min-h-[34px] px-2.5 py-1.5 rounded-md bg-signal text-white font-bold uppercase tracking-wider border border-ink inline-flex items-center gap-1 active:translate-y-px transition"
+            class="btn-header btn-header--signal"
+            title="Teenage Engineering EP Sample Tool öffnen"
+            data-i18n-title="header.epToolTitle"
           >
-            <span>EP Tool</span>
+            <span data-i18n="header.epTool">EP Tool</span>
             <span aria-hidden="true">↗</span>
           </a>
         </div>
       </div>
 
-      <!-- Tab-Navigation -->
-      <nav class="grid grid-cols-2 gap-2" role="tablist" aria-label="Module">
+      <!-- Tab-Navigation (mobil fixierte Bottom-Bar, ab 640px im Header) -->
+      <nav class="tab-nav" role="tablist" aria-label="Module" data-i18n-aria="nav.ariaLabel">
         <button
           id="tab-btn-bridge"
           type="button"
           role="tab"
           aria-selected="true"
           aria-controls="panel-bridge"
-          class="min-h-[44px] px-3 py-2 rounded-lg bg-ink text-chassis font-mono text-xs font-bold uppercase tracking-wider border border-ink cursor-pointer transition"
+          class="tab-btn is-active"
+          data-i18n="nav.bridge"
         >
           01 MIDI Bridge
         </button>
@@ -88,32 +111,50 @@
           role="tab"
           aria-selected="false"
           aria-controls="panel-slicer"
-          class="min-h-[44px] px-3 py-2 rounded-lg bg-well text-ink font-mono text-xs font-bold uppercase tracking-wider border border-ink cursor-pointer transition"
+          class="tab-btn"
+          data-i18n="nav.slicer"
         >
           02 Sample Slicer
         </button>
       </nav>
     </header>
 
+    <!-- PWA Update-Banner (sichtbar bei neuer gecachter Version) -->
+    <div id="pwa-update-banner" class="update-banner is-hidden" role="status" aria-live="polite">
+      <div class="update-banner__msg">
+        <span class="update-banner__dot" aria-hidden="true"></span>
+        <span id="pwa-update-msg" data-i18n="pwa.updateAvailable">Neue App-Version im Cache bereit.</span>
+      </div>
+      <div class="update-banner__actions">
+        <button id="btn-pwa-reload" type="button" class="btn btn-signal btn-compact" data-i18n="pwa.reload">
+          Neu laden
+        </button>
+        <button id="btn-pwa-dismiss" type="button" class="btn btn-well btn-compact" data-i18n="pwa.dismiss">
+          Später
+        </button>
+      </div>
+    </div>
+
     <!-- ========================================================= -->
     <!-- TAB 1: MIDI BRIDGE                                        -->
     <!-- ========================================================= -->
-    <main id="panel-bridge" role="tabpanel" class="flex flex-col gap-3">
+    <main id="panel-bridge" role="tabpanel" class="tab-panel">
       <!-- Hinweisbanner für fehlendes Web MIDI oder unsicheren Kontext -->
-      <section id="env-warning" class="hidden bg-ink text-chassis border border-ink rounded-lg p-3.5 text-sm leading-relaxed" role="alert">
-        <div class="font-mono text-xs uppercase tracking-wider text-signal font-bold mb-1">
+      <section id="env-warning" class="hw-card--dark is-hidden" role="alert">
+        <div class="env-alert__title" data-i18n="bridge.envWarningTitle">
           Web MIDI nicht verfügbar
         </div>
-        <p id="env-warning-text"></p>
+        <p id="env-warning-text" class="env-alert__body"></p>
       </section>
 
       <!-- Start / Verbindung & Wake Lock -->
-      <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <section class="hw-card">
+        <div class="grid-1-sm-2">
           <button
             id="btn-start"
             type="button"
-            class="min-h-[48px] px-4 py-3 rounded-lg bg-signal text-white font-mono text-sm font-bold uppercase tracking-wider border border-ink active:translate-y-px transition cursor-pointer"
+            class="btn btn-signal btn-lg"
+            data-i18n="bridge.btnStart"
           >
             MIDI starten
           </button>
@@ -122,96 +163,87 @@
             id="btn-wakelock"
             type="button"
             aria-pressed="false"
-            class="min-h-[48px] px-4 py-3 rounded-lg bg-well text-ink font-mono text-xs font-semibold uppercase tracking-wider border border-ink active:translate-y-px transition cursor-pointer"
+            class="btn btn-well"
+            data-i18n="bridge.wakeLockOff"
           >
             Display wach: AUS
           </button>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ink/15 font-mono text-xs">
-          <span id="bridge-status" class="text-muted">Bereit. Tippe auf „MIDI starten“.</span>
-          <span class="bg-well border border-ink/25 rounded-md px-2 py-1 tabular-nums">
+        <div class="row-between divider-top">
+          <span id="bridge-status" class="status-text" data-i18n="bridge.statusReady">
+            Bereit. Tippe auf „MIDI starten“.
+          </span>
+          <span class="msg-badge tabular">
             MSG <strong id="msg-count">0</strong>
           </span>
         </div>
 
-        <p id="wakelock-note" class="hidden font-mono text-[11px] text-muted leading-snug"></p>
+        <p id="wakelock-note" class="note-text is-hidden"></p>
       </section>
 
       <!-- Port-Auswahl -->
-      <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="font-mono text-xs font-bold uppercase tracking-wider">Ports</h2>
-          <label class="inline-flex items-center gap-2 min-h-[36px] px-2.5 py-1 rounded-md bg-well border border-ink/30 font-mono text-xs cursor-pointer select-none">
-            <input id="chk-autoreconnect" type="checkbox" class="w-4 h-4 accent-signal" />
-            <span>Auto-Reconnect</span>
+      <section class="hw-card">
+        <div class="row-between">
+          <h2 class="section-title" data-i18n="bridge.portsTitle">Ports</h2>
+          <label class="toggle-chip toggle-chip--subtle">
+            <input id="chk-autoreconnect" type="checkbox" />
+            <span data-i18n="bridge.autoReconnect">Auto-Reconnect</span>
           </label>
         </div>
 
-        <div class="flex flex-col gap-1.5">
-          <div class="flex items-center justify-between font-mono text-xs">
-            <label for="select-input" class="font-semibold">INPUT (TouchMe)</label>
-            <span id="input-match-badge" class="text-[11px] text-muted">nicht verbunden</span>
+        <div class="field-group">
+          <div class="field-header">
+            <label for="select-input" class="field-label" data-i18n="bridge.inputLabel">INPUT (TouchMe)</label>
+            <span id="input-match-badge" class="field-badge" data-i18n="bridge.badgeDisconnected">nicht verbunden</span>
           </div>
-          <select
-            id="select-input"
-            class="w-full min-h-[46px] px-3 py-2.5 rounded-lg bg-chassis border border-ink font-mono text-sm focus:outline-none focus:ring-2 focus:ring-signal"
-          >
-            <option value="">— Kein MIDI-Input —</option>
+          <select id="select-input" class="field-select">
+            <option value="" data-i18n="bridge.noInputOption">— Kein MIDI-Input —</option>
           </select>
         </div>
 
-        <div class="flex flex-col gap-1.5">
-          <div class="flex items-center justify-between font-mono text-xs">
-            <label for="select-output" class="font-semibold">OUTPUT (EP-133 K.O. II)</label>
-            <span id="output-match-badge" class="text-[11px] text-muted">nicht verbunden</span>
+        <div class="field-group">
+          <div class="field-header">
+            <label for="select-output" class="field-label" data-i18n="bridge.outputLabel">OUTPUT (EP-133 K.O. II)</label>
+            <span id="output-match-badge" class="field-badge" data-i18n="bridge.badgeDisconnected">nicht verbunden</span>
           </div>
-          <select
-            id="select-output"
-            class="w-full min-h-[46px] px-3 py-2.5 rounded-lg bg-chassis border border-ink font-mono text-sm focus:outline-none focus:ring-2 focus:ring-signal"
-          >
-            <option value="">— Kein MIDI-Output —</option>
+          <select id="select-output" class="field-select">
+            <option value="" data-i18n="bridge.noOutputOption">— Kein MIDI-Output —</option>
           </select>
         </div>
       </section>
 
       <!-- Routing & Filter -->
-      <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-3.5">
-        <h2 class="font-mono text-xs font-bold uppercase tracking-wider">Routing &amp; Filter</h2>
+      <section class="hw-card">
+        <h2 class="section-title" data-i18n="bridge.routingTitle">Routing &amp; Filter</h2>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="flex flex-col gap-1.5">
-            <label for="select-channel" class="font-mono text-xs font-semibold">Ziel-Kanal</label>
-            <select
-              id="select-channel"
-              class="w-full min-h-[46px] px-3 py-2.5 rounded-lg bg-chassis border border-ink font-mono text-sm focus:outline-none focus:ring-2 focus:ring-signal"
-            >
-              <option value="original">Original</option>
+        <div class="grid-1-sm-2">
+          <div class="field-group">
+            <label for="select-channel" class="field-label" data-i18n="bridge.targetChannel">Ziel-Kanal</label>
+            <select id="select-channel" class="field-select">
+              <option value="original" data-i18n="bridge.channelOriginal">Original</option>
             </select>
           </div>
 
-          <div class="flex flex-col gap-1.5">
-            <span class="font-mono text-xs font-semibold">Oktave (Noten)</span>
-            <div class="grid grid-cols-3 items-center gap-1.5">
+          <div class="field-group">
+            <span class="field-label" data-i18n="bridge.octaveLabel">Oktave (Noten)</span>
+            <div class="grid-3-octave">
               <button
                 id="btn-oct-down"
                 type="button"
                 aria-label="Eine Oktave tiefer"
-                class="min-h-[46px] rounded-lg bg-well border border-ink font-mono text-lg font-bold active:translate-y-px cursor-pointer"
+                data-i18n-aria="bridge.octaveDownAria"
+                class="btn btn-well btn-icon"
               >
                 −
               </button>
-              <div
-                id="octave-readout"
-                class="min-h-[46px] rounded-lg bg-chassis border border-ink font-mono text-sm font-bold flex items-center justify-center tabular-nums"
-              >
-                0
-              </div>
+              <div id="octave-readout" class="octave-box tabular">0</div>
               <button
                 id="btn-oct-up"
                 type="button"
                 aria-label="Eine Oktave höher"
-                class="min-h-[46px] rounded-lg bg-well border border-ink font-mono text-lg font-bold active:translate-y-px cursor-pointer"
+                data-i18n-aria="bridge.octaveUpAria"
+                class="btn btn-well btn-icon"
               >
                 +
               </button>
@@ -219,56 +251,43 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2.5">
-          <label class="min-h-[46px] px-3 py-2.5 rounded-lg bg-well border border-ink flex items-center justify-between gap-2 font-mono text-xs font-semibold cursor-pointer select-none">
-            <span>Pitch Bend</span>
-            <input id="chk-pitchbend" type="checkbox" class="w-4 h-4 accent-signal" />
+        <div class="grid-2">
+          <label class="toggle-chip">
+            <span data-i18n="bridge.pitchBend">Pitch Bend</span>
+            <input id="chk-pitchbend" type="checkbox" />
           </label>
 
-          <label class="min-h-[46px] px-3 py-2.5 rounded-lg bg-well border border-ink flex items-center justify-between gap-2 font-mono text-xs font-semibold cursor-pointer select-none">
-            <span>CC-Daten</span>
-            <input id="chk-cc" type="checkbox" class="w-4 h-4 accent-signal" />
+          <label class="toggle-chip">
+            <span data-i18n="bridge.ccData">CC-Daten</span>
+            <input id="chk-cc" type="checkbox" />
           </label>
         </div>
       </section>
 
       <!-- Test-Note & Panic -->
-      <section class="grid grid-cols-2 gap-2.5">
-        <button
-          id="btn-test-note"
-          type="button"
-          class="min-h-[48px] px-3 py-3 rounded-lg bg-panel text-ink font-mono text-xs font-bold uppercase tracking-wider border border-ink active:translate-y-px cursor-pointer"
-        >
+      <section class="grid-2">
+        <button id="btn-test-note" type="button" class="btn btn-panel" data-i18n="bridge.btnTestNote">
           Test-Note (C3)
         </button>
 
-        <button
-          id="btn-panic"
-          type="button"
-          class="min-h-[48px] px-3 py-3 rounded-lg bg-ink text-chassis font-mono text-xs font-bold uppercase tracking-wider border border-ink active:translate-y-px cursor-pointer"
-        >
+        <button id="btn-panic" type="button" class="btn btn-ink" data-i18n="bridge.btnPanic">
           Panic (CC 123)
         </button>
       </section>
 
       <!-- Live-MIDI-Log -->
-      <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-2">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="font-mono text-xs font-bold uppercase tracking-wider">Live-MIDI-Log</h2>
-          <button
-            id="btn-clear-log"
-            type="button"
-            class="min-h-[34px] px-2.5 py-1 rounded-md bg-well border border-ink/40 font-mono text-[11px] uppercase cursor-pointer"
-          >
+      <section class="hw-card">
+        <div class="row-between">
+          <h2 class="section-title" data-i18n="bridge.logTitle">Live-MIDI-Log</h2>
+          <button id="btn-clear-log" type="button" class="btn btn-well btn-compact" data-i18n="bridge.btnClearLog">
             Leeren
           </button>
         </div>
 
-        <div
-          id="midi-log"
-          class="bg-ink text-chassis rounded-lg border border-ink p-2.5 h-44 overflow-y-auto font-mono text-xs leading-relaxed flex flex-col gap-1"
-        >
-          <div class="text-chassis/60">Noch keine MIDI-Signale.</div>
+        <div id="midi-log" class="midi-log">
+          <div data-placeholder="1" class="midi-log__empty" data-i18n="bridge.logEmpty">
+            Noch keine MIDI-Signale.
+          </div>
         </div>
       </section>
     </main>
@@ -276,249 +295,267 @@
     <!-- ========================================================= -->
     <!-- TAB 2: SAMPLE SLICER                                      -->
     <!-- ========================================================= -->
-    <section id="panel-slicer" role="tabpanel" class="hidden flex flex-col gap-3">
+    <section id="panel-slicer" role="tabpanel" class="tab-panel is-hidden">
 
       <!-- 2-Schritt-Workflow-Hinweis für EP-133 K.O. II -->
-      <div class="bg-ink text-chassis border border-ink rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div class="font-mono text-xs leading-relaxed">
-          <span class="text-signal font-bold uppercase tracking-wider">EP-133 Workflow:</span>
-          <span>1. Audio laden/aufnehmen &amp; als WAV/ZIP exportieren → 2. Im TE Sample Tool per USB-C direkt auf Pads ziehen.</span>
+      <div class="hw-card--dark workflow-banner">
+        <div class="workflow-banner__text">
+          <span class="workflow-banner__label" data-i18n="slicer.workflowTitle">EP-133 Workflow:</span>
+          <span data-i18n="slicer.workflowText">
+            1. Audio laden/aufnehmen &amp; als WAV/ZIP exportieren → 2. Im TE Sample Tool per USB-C direkt auf Pads ziehen.
+          </span>
         </div>
         <a
           href="https://teenage.engineering/apps/ep-sample-tool"
           target="_blank"
           rel="noopener noreferrer"
-          class="shrink-0 min-h-[36px] px-3 py-1.5 rounded-md bg-signal text-white font-mono text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1"
+          class="btn btn-signal btn-compact"
+          data-i18n="slicer.workflowBtn"
         >
           EP Sample Tool öffnen ↗
         </a>
       </div>
 
       <!-- Eingangsquellen: Datei-Upload & Mikrofon-Aufnahme -->
-      <section
-        id="slicer-dropzone"
-        class="bg-panel border border-dashed border-ink rounded-lg p-3.5 flex flex-col gap-3 transition-colors"
-      >
+      <section id="slicer-dropzone" class="hw-card hw-dropzone">
         <input
           id="slicer-file-input"
           type="file"
           accept=".wav,.mp3,.ogg,.flac,.m4a,audio/*"
-          class="hidden"
+          class="is-hidden"
         />
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            id="btn-pick-file"
-            type="button"
-            class="min-h-[48px] px-4 py-3 rounded-lg bg-signal text-white font-mono text-xs font-bold uppercase tracking-wider border border-ink active:translate-y-px transition cursor-pointer"
-          >
+        <div class="grid-1-sm-2">
+          <button id="btn-pick-file" type="button" class="btn btn-signal" data-i18n="slicer.btnPickFile">
             Audio-Datei laden
           </button>
-          <button
-            id="btn-record"
-            type="button"
-            class="min-h-[48px] px-4 py-3 rounded-lg bg-well text-ink font-mono text-xs font-bold uppercase tracking-wider border border-ink active:translate-y-px transition cursor-pointer"
-          >
+          <button id="btn-record" type="button" class="btn btn-well" data-i18n="slicer.btnRecord">
             Mic / Line-In
           </button>
         </div>
 
         <!-- Live-Aufnahme-Pegel & Timer -->
-        <div id="rec-indicator" class="hidden flex items-center gap-3 bg-well border border-ink/40 rounded-md px-3 py-2">
-          <span class="w-2.5 h-2.5 rounded-full bg-signal animate-pulse shrink-0"></span>
-          <span id="rec-timer" class="font-mono text-xs font-bold tabular-nums shrink-0">00:00.0</span>
-          <div class="flex-1 h-2.5 bg-chassis border border-ink/30 rounded-full overflow-hidden">
-            <div id="rec-meter-bar" class="h-full bg-signal transition-[width] duration-75" style="width: 0%"></div>
+        <div id="rec-indicator" class="rec-indicator is-hidden">
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span id="rec-timer" class="rec-timer tabular">00:00.0</span>
+          <div class="rec-meter">
+            <div id="rec-meter-bar" class="rec-meter__bar"></div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
-          <span id="slicer-status" class="text-muted">WAV, MP3, OGG, FLAC, M4A per Drag &amp; Drop oder Button laden.</span>
+        <div class="row-between">
+          <span id="slicer-status" class="status-text" data-i18n="slicer.statusIdle">
+            WAV, MP3, OGG, FLAC, M4A per Drag &amp; Drop oder Button laden.
+          </span>
         </div>
       </section>
 
       <!-- Datei-Infos & EP-133 20s-Limit-Warnung -->
-      <section class="bg-panel border border-ink rounded-lg p-3 flex flex-col gap-2">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
-          <div class="bg-well border border-ink/25 rounded-md px-2.5 py-1.5">
-            <div class="text-[10px] uppercase text-muted">Samplerate</div>
-            <div id="info-samplerate" class="font-bold tabular-nums">—</div>
+      <section class="hw-card hw-card--compact">
+        <div class="grid-2-sm-4">
+          <div class="stat-tile">
+            <div class="stat-tile__label" data-i18n="slicer.infoSampleRate">Samplerate</div>
+            <div id="info-samplerate" class="stat-tile__val tabular">—</div>
           </div>
-          <div class="bg-well border border-ink/25 rounded-md px-2.5 py-1.5">
-            <div class="text-[10px] uppercase text-muted">Kanäle</div>
-            <div id="info-channels" class="font-bold">—</div>
+          <div class="stat-tile">
+            <div class="stat-tile__label" data-i18n="slicer.infoChannels">Kanäle</div>
+            <div id="info-channels" class="stat-tile__val">—</div>
           </div>
-          <div class="bg-well border border-ink/25 rounded-md px-2.5 py-1.5">
-            <div class="text-[10px] uppercase text-muted">Gesamt</div>
-            <div id="info-total-dur" class="font-bold tabular-nums">—</div>
+          <div class="stat-tile">
+            <div class="stat-tile__label" data-i18n="slicer.infoTotal">Gesamt</div>
+            <div id="info-total-dur" class="stat-tile__val tabular">—</div>
           </div>
-          <div class="bg-well border border-ink/25 rounded-md px-2.5 py-1.5">
-            <div class="text-[10px] uppercase text-muted">Auswahl</div>
-            <div id="info-sel-dur" class="font-bold text-signal tabular-nums">—</div>
+          <div class="stat-tile">
+            <div class="stat-tile__label" data-i18n="slicer.infoSelection">Auswahl</div>
+            <div id="info-sel-dur" class="stat-tile__val stat-tile__val--signal tabular">—</div>
           </div>
         </div>
 
-        <div id="ep133-limit-warn" class="hidden bg-signal/15 border border-signal rounded-md px-3 py-2 font-mono text-xs text-ink">
-          <strong class="text-signal">Hinweis:</strong> Auswahl ist länger als 20 s (EP-133 K.O. II Sample-Limit pro Pad beachten).
+        <div id="ep133-limit-warn" class="limit-warn is-hidden">
+          <strong data-i18n="slicer.limitWarnLabel">Hinweis:</strong>
+          <span data-i18n="slicer.limitWarnText">
+            Auswahl ist länger als 20 s (EP-133 K.O. II Sample-Limit pro Pad beachten).
+          </span>
         </div>
       </section>
 
       <!-- Wellenform-Canvas + Zoom/Pan + Transport -->
-      <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-mono text-xs font-bold uppercase tracking-wider">Wellenform</h2>
-          <div class="flex items-center gap-1.5 font-mono text-xs">
-            <button id="btn-zoom-out" type="button" class="min-h-[34px] min-w-[36px] px-2 rounded-md bg-well border border-ink font-bold cursor-pointer disabled:opacity-40">−</button>
-            <span id="zoom-readout" class="min-w-[44px] text-center font-bold tabular-nums">1×</span>
-            <button id="btn-zoom-in" type="button" class="min-h-[34px] min-w-[36px] px-2 rounded-md bg-well border border-ink font-bold cursor-pointer disabled:opacity-40">+</button>
-            <button id="btn-zoom-reset" type="button" class="min-h-[34px] px-2.5 rounded-md bg-well border border-ink text-[11px] uppercase cursor-pointer disabled:opacity-40">Reset</button>
+      <section class="hw-card">
+        <div class="row-between">
+          <div>
+            <h2 class="section-title" data-i18n="slicer.waveformTitle">Wellenform</h2>
+            <div class="waveform-hint" data-i18n="slicer.canvasHint">Marker ziehen · 2 Finger zum Zoomen</div>
+          </div>
+          <div class="zoom-bar">
+            <button
+              id="btn-zoom-out"
+              type="button"
+              class="btn btn-well btn-icon"
+              aria-label="Herauszoomen"
+              data-i18n-aria="slicer.btnZoomOutAria"
+            >
+              −
+            </button>
+            <span id="zoom-readout" class="zoom-readout tabular">1×</span>
+            <button
+              id="btn-zoom-in"
+              type="button"
+              class="btn btn-well btn-icon"
+              aria-label="Hineinzoomen"
+              data-i18n-aria="slicer.btnZoomInAria"
+            >
+              +
+            </button>
+            <button
+              id="btn-zoom-reset"
+              type="button"
+              class="btn btn-well btn-compact"
+              data-i18n="slicer.btnZoomReset"
+            >
+              Reset
+            </button>
           </div>
         </div>
 
-        <div id="waveform-wrap" class="w-full rounded-lg border border-ink overflow-hidden touch-none">
-          <canvas id="waveform-canvas" class="w-full h-44 sm:h-52 block cursor-crosshair"></canvas>
+        <div id="waveform-wrap" class="waveform-wrap">
+          <canvas id="waveform-canvas" class="waveform-canvas"></canvas>
         </div>
 
-        <div class="flex items-center gap-2">
-          <span class="font-mono text-[10px] uppercase text-muted shrink-0">Scroll</span>
-          <input id="waveform-pan" type="range" min="0" max="1000" value="0" class="w-full accent-signal cursor-pointer" disabled />
+        <div class="pan-row">
+          <span class="pan-label" data-i18n="slicer.scrollLabel">Scroll</span>
+          <input
+            id="waveform-pan"
+            type="range"
+            min="0"
+            max="1000"
+            value="0"
+            class="range-slider"
+            aria-label="Wellenform scrollen"
+            data-i18n-aria="slicer.scrollAria"
+            disabled
+          />
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <button id="btn-play-sel" type="button" class="min-h-[44px] px-3 rounded-lg bg-ok text-white font-mono text-xs font-bold uppercase border border-ink cursor-pointer disabled:opacity-40">
+        <div class="grid-2-sm-4">
+          <button id="btn-play-sel" type="button" class="btn btn-ok" data-i18n="slicer.btnPlaySel">
             ▶ Auswahl
           </button>
-          <button id="btn-loop" type="button" aria-pressed="false" class="min-h-[44px] px-3 rounded-lg bg-well text-ink font-mono text-xs font-bold uppercase border border-ink cursor-pointer disabled:opacity-40">
+          <button id="btn-loop" type="button" aria-pressed="false" class="btn btn-well" data-i18n="slicer.btnLoopOff">
             Loop: AUS
           </button>
-          <button id="btn-stop-play" type="button" class="min-h-[44px] px-3 rounded-lg bg-ink text-chassis font-mono text-xs font-bold uppercase border border-ink cursor-pointer disabled:opacity-40">
+          <button id="btn-stop-play" type="button" class="btn btn-ink" data-i18n="slicer.btnStop">
             ■ Stop
           </button>
-          <button id="btn-play-all" type="button" class="min-h-[44px] px-3 rounded-lg bg-well text-ink font-mono text-xs font-bold uppercase border border-ink cursor-pointer disabled:opacity-40">
+          <button id="btn-play-all" type="button" class="btn btn-well" data-i18n="slicer.btnPlayAll">
             ▶ Gesamt
           </button>
         </div>
       </section>
 
       <!-- Automatische Analyse -->
-      <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="font-mono text-xs font-bold uppercase tracking-wider">Auto-Analyse</h2>
-          <span id="slices-count-badge" class="font-mono text-[11px] bg-well border border-ink/30 rounded-md px-2 py-0.5">0 Slices</span>
+      <section class="hw-card">
+        <div class="row-between">
+          <h2 class="section-title" data-i18n="slicer.analyzeTitle">Auto-Analyse</h2>
+          <span id="slices-count-badge" class="count-badge tabular">0 Slices</span>
         </div>
 
         <!-- 2 Modi: One-Shot vs Phrase -->
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            id="btn-mode-oneshot"
-            type="button"
-            class="min-h-[44px] px-3 py-2 rounded-lg bg-ink text-chassis font-mono text-xs font-bold uppercase border border-ink cursor-pointer"
-          >
+        <div class="grid-2">
+          <button id="btn-mode-oneshot" type="button" class="btn btn-ink" data-i18n="slicer.modeOneshot">
             One-Shot / Drums
           </button>
-          <button
-            id="btn-mode-phrase"
-            type="button"
-            class="min-h-[44px] px-3 py-2 rounded-lg bg-well text-ink font-mono text-xs font-bold uppercase border border-ink cursor-pointer"
-          >
+          <button id="btn-mode-phrase" type="button" class="btn btn-well" data-i18n="slicer.modePhrase">
             Phrase / Loop
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
-          <label class="flex flex-col gap-1">
-            <span class="flex justify-between">
-              <span>Max. Slices</span>
-              <strong id="max-slices-readout">8</strong>
+        <div class="grid-1-sm-2">
+          <label class="slider-field">
+            <span class="slider-field__head">
+              <span data-i18n="slicer.maxSlices">Max. Slices</span>
+              <strong id="max-slices-readout" class="tabular">8</strong>
             </span>
-            <input id="input-max-slices" type="range" min="4" max="12" value="8" class="accent-signal cursor-pointer" />
+            <input id="input-max-slices" type="range" min="4" max="12" value="8" class="range-slider" />
           </label>
-          <label class="flex flex-col gap-1">
-            <span class="flex justify-between">
-              <span>Empfindlichkeit</span>
-              <strong id="sensitivity-readout">6</strong>
+          <label class="slider-field">
+            <span class="slider-field__head">
+              <span data-i18n="slicer.sensitivity">Empfindlichkeit</span>
+              <strong id="sensitivity-readout" class="tabular">6</strong>
             </span>
-            <input id="input-sensitivity" type="range" min="1" max="10" value="6" class="accent-signal cursor-pointer" />
+            <input id="input-sensitivity" type="range" min="1" max="10" value="6" class="range-slider" />
           </label>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <label class="inline-flex items-center gap-2 min-h-[40px] px-3 py-1.5 rounded-lg bg-well border border-ink/40 font-mono text-xs font-semibold cursor-pointer select-none">
-            <input id="chk-zero-snap" type="checkbox" checked class="w-4 h-4 accent-signal" />
-            <span>Zero-Crossing-Snap</span>
+        <div class="row-between">
+          <label class="toggle-chip toggle-chip--subtle">
+            <input id="chk-zero-snap" type="checkbox" checked />
+            <span data-i18n="slicer.zeroSnap">Zero-Crossing-Snap</span>
           </label>
 
-          <button
-            id="btn-analyze"
-            type="button"
-            class="min-h-[44px] px-5 py-2.5 rounded-lg bg-signal text-white font-mono text-xs font-bold uppercase tracking-wider border border-ink active:translate-y-px cursor-pointer disabled:opacity-40"
-          >
+          <button id="btn-analyze" type="button" class="btn btn-signal" data-i18n="slicer.btnAnalyze">
             Analysieren
           </button>
         </div>
 
         <!-- Top Slices Karten -->
-        <div id="slices-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div class="text-xs font-mono text-muted col-span-full py-3 text-center">
-            Noch keine Slices analysiert. Klicke auf „Analysieren“.
+        <div id="slices-list" class="grid-1-sm-2">
+          <div class="slices-empty" data-i18n="slicer.slicesEmpty">
+            Noch keine Slices analysiert. Tippe auf „Analysieren“.
           </div>
         </div>
       </section>
 
       <!-- Fein-Zuschnitt & EP-133 Export -->
-      <section class="bg-panel border border-ink rounded-lg p-3.5 flex flex-col gap-3">
-        <h2 class="font-mono text-xs font-bold uppercase tracking-wider">Fein-Zuschnitt &amp; WAV-Export</h2>
+      <section class="hw-card">
+        <h2 class="section-title" data-i18n="slicer.exportTitle">Fein-Zuschnitt &amp; WAV-Export</h2>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 font-mono text-xs">
-          <label class="flex flex-col gap-1">
-            <span class="font-semibold">Start (s)</span>
-            <input id="input-start-sec" type="number" step="0.001" min="0" value="0.000" class="min-h-[42px] px-2.5 rounded-lg bg-chassis border border-ink tabular-nums" disabled />
+        <div class="grid-2-sm-4">
+          <label class="field-group">
+            <span class="field-label" data-i18n="slicer.startSec">Start (s)</span>
+            <input id="input-start-sec" type="number" step="0.001" min="0" value="0.000" class="field-input tabular" disabled />
           </label>
-          <label class="flex flex-col gap-1">
-            <span class="font-semibold">Ende (s)</span>
-            <input id="input-end-sec" type="number" step="0.001" min="0" value="0.000" class="min-h-[42px] px-2.5 rounded-lg bg-chassis border border-ink tabular-nums" disabled />
+          <label class="field-group">
+            <span class="field-label" data-i18n="slicer.endSec">Ende (s)</span>
+            <input id="input-end-sec" type="number" step="0.001" min="0" value="0.000" class="field-input tabular" disabled />
           </label>
-          <label class="flex flex-col gap-1">
-            <span class="font-semibold">Fade-In (ms)</span>
-            <input id="input-fade-in" type="number" step="1" min="0" max="2000" value="3" class="min-h-[42px] px-2.5 rounded-lg bg-chassis border border-ink tabular-nums" />
+          <label class="field-group">
+            <span class="field-label" data-i18n="slicer.fadeInMs">Fade-In (ms)</span>
+            <input id="input-fade-in" type="number" step="1" min="0" max="2000" value="3" class="field-input tabular" />
           </label>
-          <label class="flex flex-col gap-1">
-            <span class="font-semibold">Fade-Out (ms)</span>
-            <input id="input-fade-out" type="number" step="1" min="0" max="2000" value="8" class="min-h-[42px] px-2.5 rounded-lg bg-chassis border border-ink tabular-nums" />
+          <label class="field-group">
+            <span class="field-label" data-i18n="slicer.fadeOutMs">Fade-Out (ms)</span>
+            <input id="input-fade-out" type="number" step="1" min="0" max="2000" value="8" class="field-input tabular" />
           </label>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono text-xs">
-          <label class="min-h-[44px] px-3 py-2 rounded-lg bg-well border border-ink flex items-center justify-between gap-2 font-semibold cursor-pointer select-none">
-            <span>Norm. -0.3 dB</span>
-            <input id="chk-normalize" type="checkbox" checked class="w-4 h-4 accent-signal" />
+        <div class="grid-1-sm-3">
+          <label class="toggle-chip">
+            <span data-i18n="slicer.normalize">Norm. -0.3 dB</span>
+            <input id="chk-normalize" type="checkbox" checked />
           </label>
 
-          <label class="min-h-[44px] px-3 py-2 rounded-lg bg-well border border-ink flex items-center justify-between gap-2 font-semibold cursor-pointer select-none">
-            <span>Mono-Downmix</span>
-            <input id="chk-mono" type="checkbox" checked class="w-4 h-4 accent-signal" />
+          <label class="toggle-chip">
+            <span data-i18n="slicer.monoDownmix">Mono-Downmix</span>
+            <input id="chk-mono" type="checkbox" checked />
           </label>
 
-          <select id="select-export-sr" aria-label="Ziel-Samplerate" class="min-h-[44px] px-2.5 py-2 rounded-lg bg-chassis border border-ink font-mono text-xs font-semibold">
+          <select
+            id="select-export-sr"
+            aria-label="Ziel-Samplerate"
+            data-i18n-aria="slicer.exportSrAria"
+            class="field-select"
+          >
             <option value="46875">46875 Hz (EP-133)</option>
-            <option value="original">Original Hz</option>
+            <option value="original" data-i18n="slicer.srOriginal">Original Hz</option>
             <option value="44100">44100 Hz</option>
             <option value="48000">48000 Hz</option>
           </select>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            id="btn-export-wav"
-            type="button"
-            class="min-h-[48px] px-4 py-3 rounded-lg bg-signal text-white font-mono text-xs font-bold uppercase tracking-wider border border-ink active:translate-y-px cursor-pointer disabled:opacity-40"
-          >
+        <div class="grid-1-sm-2">
+          <button id="btn-export-wav" type="button" class="btn btn-signal" data-i18n="slicer.btnExportWav">
             Auswahl als WAV laden
           </button>
-          <button
-            id="btn-export-zip"
-            type="button"
-            class="min-h-[48px] px-4 py-3 rounded-lg bg-ink text-chassis font-mono text-xs font-bold uppercase tracking-wider border border-ink active:translate-y-px cursor-pointer disabled:opacity-40"
-          >
+          <button id="btn-export-zip" type="button" class="btn btn-ink" data-i18n="slicer.btnExportZip">
             Alle Slices als ZIP (Kit)
           </button>
         </div>

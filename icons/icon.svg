@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Chassis Background (safe for maskable crop) -->
+  <rect width="512" height="512" fill="#ECEBE6" />
+
+  <!-- Hardware Unit Body (centered inside 80% safe zone for maskable icons) -->
+  <rect x="64" y="64" width="384" height="384" rx="44" fill="#F5F4F0" stroke="#171717" stroke-width="14" />
+
+  <!-- Top Status Strip -->
+  <rect x="104" y="106" width="128" height="22" rx="11" fill="#171717" />
+  <circle cx="268" cy="117" r="11" fill="#1F9D55" />
+  <circle cx="308" cy="117" r="11" fill="#E2E0D8" stroke="#171717" stroke-width="4" />
+
+  <!-- Signal Orange Encoder Knob -->
+  <circle cx="372" cy="144" r="38" fill="#FF4F17" stroke="#171717" stroke-width="10" />
+  <line x1="372" y1="144" x2="394" y2="122" stroke="#F5F4F0" stroke-width="8" stroke-linecap="round" />
+
+  <!-- Mini Tactile Pads (TouchMe -> EP-133) -->
+  <rect x="104" y="156" width="52" height="52" rx="10" fill="#E2E0D8" stroke="#171717" stroke-width="8" />
+  <rect x="172" y="156" width="52" height="52" rx="10" fill="#171717" />
+  <rect x="240" y="156" width="52" height="52" rx="10" fill="#FF4F17" stroke="#171717" stroke-width="8" />
+
+  <!-- Waveform Display Well -->
+  <rect x="104" y="242" width="304" height="162" rx="18" fill="#E2E0D8" stroke="#171717" stroke-width="10" />
+
+  <!-- Center Zero Line -->
+  <line x1="120" y1="323" x2="392" y2="323" stroke="#171717" stroke-opacity="0.2" stroke-width="4" />
+
+  <!-- Selection Highlight -->
+  <rect x="170" y="248" width="150" height="150" fill="#FF4F17" fill-opacity="0.16" />
+
+  <!-- Waveform Bars -->
+  <g fill="#171717">
+    <rect x="130" y="307" width="12" height="32" rx="4" />
+    <rect x="150" y="295" width="12" height="56" rx="4" />
+    <rect x="178" y="275" width="12" height="96" rx="4" />
+    <rect x="198" y="261" width="12" height="124" rx="4" />
+    <rect x="218" y="281" width="12" height="84" rx="4" />
+    <rect x="238" y="269" width="12" height="108" rx="4" />
+    <rect x="258" y="287" width="12" height="72" rx="4" />
+    <rect x="278" y="273" width="12" height="100" rx="4" />
+    <rect x="298" y="293" width="12" height="60" rx="4" />
+    <rect x="330" y="299" width="12" height="48" rx="4" />
+    <rect x="350" y="309" width="12" height="28" rx="4" />
+    <rect x="370" y="313" width="12" height="20" rx="4" />
+  </g>
+
+  <!-- Start Slice Marker (Signal Orange) -->
+  <line x1="170" y1="248" x2="170" y2="398" stroke="#FF4F17" stroke-width="8" />
+  <polygon points="154,248 186,248 170,270" fill="#FF4F17" />
+
+  <!-- End Slice Marker (Ink) -->
+  <line x1="320" y1="248" x2="320" y2="398" stroke="#171717" stroke-width="8" />
+  <polygon points="304,248 336,248 320,270" fill="#171717" />
+</svg>

@@ -9,6 +9,9 @@ import {
   sanitizeFilename
 } from './wav-zip.js';
 import { analyzeAudio } from './audio-analyzer.js';
+import { t, onLanguageChange } from './i18n.js';
+
+const CANVAS_MONO_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 export function initSampleSlicer() {
   // Audio-Zustand
@@ -44,11 +47,20 @@ export function initSampleSlicer() {
   let micTimerId = null;
   let recStartMs = 0;
   let recChunks = [];
+  let isRecording = false;
 
-  // Canvas-Interaktion
-  let draggingHandle = null; // 'start' | 'end' | 'pan' | null
+  // Status-Zustand für Live-Übersetzung
+  let statusState = { key: 'slicer.statusIdle', params: {}, isError: false };
+
+  // Canvas-Interaktion (Single-Pointer + 2-Finger Pinch-to-Zoom)
+  const activePointers = new Map(); // pointerId -> { x, y, pointerType }
+  let draggingHandle = null; // 'start' | 'end' | 'pan' | 'pinch' | null
   let panAnchorX = 0;
   let panAnchorViewStart = 0;
+  let pinchStartDist = 1;
+  let pinchStartZoom = 1;
+  let pinchAnchorTime = 0;
+  let preTouchSelection = null; // { start, end, ts } für sauberen Übergang zu 2-Finger-Pinch
 
   // DOM-Referenzen
   const el = {
@@ -129,10 +141,45 @@ export function initSampleSlicer() {
     return `${sec.toFixed(3)} s`;
   }
 
-  function setStatus(msg, isError = false) {
-    el.slicerStatus.textContent = msg;
-    el.slicerStatus.classList.toggle('text-signal', isError);
-    el.slicerStatus.classList.toggle('text-muted', !isError);
+  function renderStatus() {
+    let resolvedParams = statusState.params;
+    if (statusState.params && statusState.params.modeKey) {
+      resolvedParams = {
+        ...statusState.params,
+        mode: t(statusState.params.modeKey)
+      };
+    }
+    el.slicerStatus.textContent = t(statusState.key, resolvedParams);
+    el.slicerStatus.classList.toggle('is-error', statusState.isError);
+  }
+
+  function setStatus(key, params = {}, isError = false) {
+    statusState = { key, params, isError };
+    renderStatus();
+  }
+
+  function renderChannelInfo() {
+    if (!loadedBuffer) {
+      el.infoChannels.textContent = '—';
+      return;
+    }
+    el.infoChannels.textContent =
+      loadedBuffer.numberOfChannels === 1
+        ? t('slicer.channelsMono')
+        : t('slicer.channelsMulti', { count: loadedBuffer.numberOfChannels });
+  }
+
+  function renderRecordButton() {
+    el.btnRecord.textContent = isRecording ? t('slicer.btnStopRecord') : t('slicer.btnRecord');
+    el.btnRecord.classList.toggle('btn-signal', isRecording);
+    el.btnRecord.classList.toggle('btn-well', !isRecording);
+  }
+
+  function renderLoopButton() {
+    el.btnLoop.setAttribute('aria-pressed', playLoop ? 'true' : 'false');
+    el.btnLoop.textContent = playLoop ? t('slicer.btnLoopOn') : t('slicer.btnLoopOff');
+    el.btnLoop.classList.toggle('btn-ink', playLoop);
+    el.btnLoop.classList.toggle('btn-well', !playLoop);
   }
 
   // AudioBuffer in den Slicer laden
@@ -148,14 +195,14 @@ export function initSampleSlicer() {
     monoOverview = downmixToMono(channels);
 
     selStart = 0;
-    selEnd = Math.min(buffer.duration, buffer.duration);
+    selEnd = buffer.duration;
     zoom = 1;
     viewStart = 0;
     detectedSlices = [];
     activeSliceId = null;
 
     el.infoSampleRate.textContent = `${buffer.sampleRate} Hz`;
-    el.infoChannels.textContent = buffer.numberOfChannels === 1 ? 'Mono' : `${buffer.numberOfChannels} ch`;
+    renderChannelInfo();
     el.infoTotalDur.textContent = formatSec(buffer.duration);
 
     enableControls(true);
@@ -163,7 +210,7 @@ export function initSampleSlicer() {
     updatePanSlider();
     renderSlicesList();
     drawWaveform();
-    setStatus(`Geladen: ${fileBaseName} (${formatSec(buffer.duration)})`);
+    setStatus('slicer.statusLoaded', { name: fileBaseName, duration: formatSec(buffer.duration) });
   }
 
   function enableControls(enabled) {
@@ -181,14 +228,18 @@ export function initSampleSlicer() {
 
   async function handleFile(file) {
     if (!file) return;
-    setStatus(`Dekodiere ${file.name} …`);
+    setStatus('slicer.statusDecoding', { name: file.name });
     try {
       const ctx = getAudioContext();
       const arrayBuf = await file.arrayBuffer();
       const decoded = await ctx.decodeAudioData(arrayBuf);
       loadAudioBuffer(decoded, file.name);
     } catch (err) {
-      setStatus(`Fehler beim Laden: ${err.message || 'Format nicht unterstützt'}`, true);
+      setStatus(
+        'slicer.statusLoadError',
+        { error: err.message || t('slicer.errorUnsupportedFormat') },
+        true
+      );
     }
   }
 
@@ -200,7 +251,7 @@ export function initSampleSlicer() {
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setStatus('Mikrofon-Aufnahme wird in diesem Browser nicht unterstützt (HTTPS erforderlich).', true);
+      setStatus('slicer.statusMicUnsupported', {}, true);
       return;
     }
 
@@ -224,27 +275,27 @@ export function initSampleSlicer() {
       };
 
       mediaRecorder.onstop = async () => {
+        const mimeUsed = mediaRecorder ? mediaRecorder.mimeType : 'audio/webm';
         cleanupMic();
         if (recChunks.length === 0) return;
-        setStatus('Verarbeite Aufnahme …');
+        setStatus('slicer.statusProcessingRec');
         try {
-          const blob = new Blob(recChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          const blob = new Blob(recChunks, { type: mimeUsed || 'audio/webm' });
           const arr = await blob.arrayBuffer();
           const decoded = await getAudioContext().decodeAudioData(arr);
           const ts = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
           loadAudioBuffer(decoded, `rec_${ts}`);
         } catch (err) {
-          setStatus(`Aufnahme konnte nicht dekodiert werden: ${err.message || err}`, true);
+          setStatus('slicer.statusRecDecodeError', { error: err.message || String(err) }, true);
         }
       };
 
       mediaRecorder.start();
       recStartMs = performance.now();
-      el.btnRecord.textContent = 'Aufnahme stoppen';
-      el.btnRecord.classList.add('bg-signal', 'text-white');
-      el.btnRecord.classList.remove('bg-well', 'text-ink');
-      el.recIndicator.classList.remove('hidden');
-      setStatus('Aufnahme läuft …');
+      isRecording = true;
+      renderRecordButton();
+      el.recIndicator.classList.remove('is-hidden');
+      setStatus('slicer.statusRecording');
 
       const buf = new Uint8Array(micAnalyser.frequencyBinCount);
       const updateMeter = () => {
@@ -268,7 +319,7 @@ export function initSampleSlicer() {
       }, 100);
     } catch (err) {
       cleanupMic();
-      setStatus(`Mikrofon-Zugriff verweigert: ${err.message || err}`, true);
+      setStatus('slicer.statusMicDenied', { error: err.message || String(err) }, true);
     }
   }
 
@@ -286,10 +337,9 @@ export function initSampleSlicer() {
       for (const track of micStream.getTracks()) track.stop();
       micStream = null;
     }
-    el.btnRecord.textContent = 'Mic / Line-In';
-    el.btnRecord.classList.remove('bg-signal', 'text-white');
-    el.btnRecord.classList.add('bg-well', 'text-ink');
-    el.recIndicator.classList.add('hidden');
+    isRecording = false;
+    renderRecordButton();
+    el.recIndicator.classList.add('is-hidden');
     el.recMeterBar.style.width = '0%';
     el.recTimer.textContent = '00:00.0';
   }
@@ -304,11 +354,7 @@ export function initSampleSlicer() {
     el.inputStartSec.max = loadedBuffer.duration.toFixed(3);
     el.inputEndSec.max = loadedBuffer.duration.toFixed(3);
 
-    if (dur > 20) {
-      el.ep133LimitWarn.classList.remove('hidden');
-    } else {
-      el.ep133LimitWarn.classList.add('hidden');
-    }
+    el.ep133LimitWarn.classList.toggle('is-hidden', dur <= 20);
   }
 
   function setSelection(startSec, endSec, snap = false) {
@@ -324,8 +370,12 @@ export function initSampleSlicer() {
     if (snap && monoOverview) {
       const sr = loadedBuffer.sampleRate;
       const win = Math.round(0.008 * sr);
-      s = findNearestZeroCrossing(monoOverview, Math.round(s * sr), win) / sr;
-      e = findNearestZeroCrossing(monoOverview, Math.round(e * sr), win) / sr;
+      const snappedS = Math.max(0, Math.min(dur, findNearestZeroCrossing(monoOverview, Math.round(s * sr), win) / sr));
+      const snappedE = Math.max(0, Math.min(dur, findNearestZeroCrossing(monoOverview, Math.round(e * sr), win) / sr));
+      if (snappedE - snappedS >= 0.005) {
+        s = snappedS;
+        e = snappedE;
+      }
     }
 
     selStart = s;
@@ -336,8 +386,10 @@ export function initSampleSlicer() {
 
   // Zoom & Pan
   function getVisibleDuration() {
-    if (!loadedBuffer) return 1;
-    return loadedBuffer.duration / zoom;
+    if (!loadedBuffer || !Number.isFinite(loadedBuffer.duration) || loadedBuffer.duration <= 0) {
+      return 1;
+    }
+    return Math.max(1e-6, loadedBuffer.duration / zoom);
   }
 
   function clampViewStart() {
@@ -410,16 +462,16 @@ export function initSampleSlicer() {
 
     if (!loadedBuffer || !monoOverview) {
       ctx.fillStyle = '#5C5B57';
-      ctx.font = '12px "JetBrains Mono", monospace';
+      ctx.font = `12px ${CANVAS_MONO_FONT}`;
       ctx.textAlign = 'center';
-      ctx.fillText('Audiodatei hierher ziehen oder Mikrofon starten', w / 2, h / 2 + 4);
+      ctx.fillText(t('slicer.canvasPlaceholder'), w / 2, h / 2 + 4);
       return;
     }
 
     const sr = loadedBuffer.sampleRate;
     const visDur = getVisibleDuration();
     const visEnd = viewStart + visDur;
-    const timeToX = (t) => ((t - viewStart) / visDur) * w;
+    const timeToX = (timeSec) => ((timeSec - viewStart) / visDur) * w;
 
     // Erkannte Slices hinterlegen
     for (const s of detectedSlices) {
@@ -431,9 +483,9 @@ export function initSampleSlicer() {
       ctx.fillRect(sx, 0, Math.max(2, ex - sx), h);
 
       ctx.fillStyle = isSelected ? '#FF4F17' : '#1F9D55';
-      ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      ctx.font = `bold 10px ${CANVAS_MONO_FONT}`;
       ctx.textAlign = 'left';
-      ctx.fillText(`#${s.id}`, Math.max(2, sx + 3), 12);
+      ctx.fillText(`#${s.id}`, Math.max(4, sx + 4), 34);
     }
 
     // Aktuelle Auswahl hervorheben
@@ -442,10 +494,13 @@ export function initSampleSlicer() {
     ctx.fillStyle = 'rgba(255, 79, 23, 0.12)';
     ctx.fillRect(selX1, 0, Math.max(1, selX2 - selX1), h);
 
-    // Wellenform-Min/Max pro Pixelspalte
+    // Wellenform-Min/Max pro Pixelspalte (mit Platz für obere/untere Marker-Köpfe)
     const startIdx = Math.max(0, Math.floor(viewStart * sr));
     const endIdx = Math.min(monoOverview.length, Math.ceil(visEnd * sr));
     const samplesPerPx = (endIdx - startIdx) / w;
+    const padTop = 24;
+    const padBot = 20;
+    const waveH = Math.max(24, h - padTop - padBot);
 
     ctx.fillStyle = '#171717';
     for (let x = 0; x < w; x += 1) {
@@ -459,14 +514,14 @@ export function initSampleSlicer() {
         if (v < min) min = v;
         if (v > max) max = v;
       }
-      const yTop = ((1 - max) * 0.5) * (h - 16) + 8;
-      const yBot = ((1 - min) * 0.5) * (h - 16) + 8;
+      const yTop = (1 - max) * 0.5 * waveH + padTop;
+      const yBot = (1 - min) * 0.5 * waveH + padTop;
       ctx.fillRect(x, yTop, 1, Math.max(1, yBot - yTop));
     }
 
-    // Start- & End-Marker
-    drawMarker(ctx, selX1, h, '#FF4F17', 'S');
-    drawMarker(ctx, selX2, h, '#171717', 'E');
+    // Griffige Start- & End-Marker
+    drawMarker(ctx, selX1, w, h, '#FF4F17', 'S');
+    drawMarker(ctx, selX2, w, h, '#171717', 'E');
 
     // Playhead
     if (playheadSec !== null && playheadSec >= viewStart && playheadSec <= visEnd) {
@@ -480,8 +535,10 @@ export function initSampleSlicer() {
     }
   }
 
-  function drawMarker(ctx, x, h, color, label) {
-    if (x < -12 || x > ctx.canvas.width + 12) return;
+  function drawMarker(ctx, x, w, h, color, label) {
+    if (x < -20 || x > w + 20) return;
+
+    // Vertikale Linie
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -489,33 +546,101 @@ export function initSampleSlicer() {
     ctx.lineTo(x, h);
     ctx.stroke();
 
+    // Oberer griffiger Marker-Kopf (Tab + Zeiger-Dreieck für Finger-Bedienung)
+    const headHalfW = 12;
+    const headRectH = 16;
+    const triH = 7;
+    const clampedHeadX = Math.max(headHalfW + 1, Math.min(w - headHalfW - 1, x));
+
     ctx.fillStyle = color;
-    ctx.fillRect(x - 8, h - 18, 16, 18);
+    ctx.beginPath();
+    ctx.moveTo(clampedHeadX - headHalfW, 0);
+    ctx.lineTo(clampedHeadX + headHalfW, 0);
+    ctx.lineTo(clampedHeadX + headHalfW, headRectH);
+    ctx.lineTo(clampedHeadX + 6, headRectH);
+    ctx.lineTo(x, headRectH + triH);
+    ctx.lineTo(clampedHeadX - 6, headRectH);
+    ctx.lineTo(clampedHeadX - headHalfW, headRectH);
+    ctx.closePath();
+    ctx.fill();
+
+    // Label im oberen Griff
     ctx.fillStyle = '#F5F4F0';
-    ctx.font = 'bold 10px "JetBrains Mono", monospace';
+    ctx.font = `bold 11px ${CANVAS_MONO_FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillText(label, x, h - 5);
+    ctx.fillText(label, clampedHeadX, 12);
+
+    // Unterer Anker-Kopf
+    const botHalfW = 10;
+    ctx.fillStyle = color;
+    ctx.fillRect(clampedHeadX - botHalfW, h - 16, botHalfW * 2, 16);
+    ctx.fillStyle = '#F5F4F0';
+    ctx.font = `bold 10px ${CANVAS_MONO_FONT}`;
+    ctx.fillText(label, clampedHeadX, h - 4);
   }
 
-  // Pointer-Interaktion auf Canvas (Start/End-Marker verschieben)
+  // Pointer-Interaktion auf Canvas (Touch-Hitbox 28px / Maus 16px + 2-Finger Pinch-to-Zoom)
   function xToTime(clientX) {
     const rect = el.canvas.getBoundingClientRect();
-    const rel = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const rel = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
     return viewStart + rel * getVisibleDuration();
+  }
+
+  function startPinchFromPointers() {
+    const pts = Array.from(activePointers.values());
+    if (pts.length < 2) return;
+    if (preTouchSelection && performance.now() - preTouchSelection.ts < 350) {
+      selStart = preTouchSelection.start;
+      selEnd = preTouchSelection.end;
+      syncSelectionUI();
+      drawWaveform();
+    }
+    preTouchSelection = null;
+    const [p1, p2] = pts;
+    draggingHandle = 'pinch';
+    pinchStartDist = Math.max(12, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+    pinchStartZoom = zoom;
+    const midX = (p1.x + p2.x) * 0.5;
+    pinchAnchorTime = xToTime(midX);
   }
 
   el.canvas.addEventListener('pointerdown', (ev) => {
     if (!loadedBuffer) return;
+
+    activePointers.set(ev.pointerId, {
+      x: ev.clientX,
+      y: ev.clientY,
+      pointerType: ev.pointerType
+    });
+
+    try {
+      el.canvas.setPointerCapture(ev.pointerId);
+    } catch {
+      // Ignorieren falls Capture nicht verfügbar
+    }
+
+    // 2-Finger Pinch-to-Zoom starten
+    if (activePointers.size === 2) {
+      startPinchFromPointers();
+      return;
+    }
+
+    if (activePointers.size > 2) {
+      return;
+    }
+
+    // 1-Finger / Maus Interaktion
     const rect = el.canvas.getBoundingClientRect();
     const px = ev.clientX - rect.left;
     const visDur = getVisibleDuration();
     const sx = ((selStart - viewStart) / visDur) * rect.width;
     const ex = ((selEnd - viewStart) / visDur) * rect.width;
 
-    const hitRadius = 22;
+    const hitRadius = ev.pointerType === 'touch' ? 28 : 16;
     const distS = Math.abs(px - sx);
     const distE = Math.abs(px - ex);
 
+    preTouchSelection = null;
     if (distS <= hitRadius && distS <= distE) {
       draggingHandle = 'start';
     } else if (distE <= hitRadius) {
@@ -525,49 +650,100 @@ export function initSampleSlicer() {
       panAnchorX = ev.clientX;
       panAnchorViewStart = viewStart;
     } else {
-      // Direkt zum geklickten Zeitpunkt springen (nächster Marker)
-      const t = xToTime(ev.clientX);
-      if (Math.abs(t - selStart) < Math.abs(t - selEnd)) {
+      preTouchSelection = { start: selStart, end: selEnd, ts: performance.now() };
+      const timeSec = xToTime(ev.clientX);
+      if (Math.abs(timeSec - selStart) < Math.abs(timeSec - selEnd)) {
         draggingHandle = 'start';
-        setSelection(t, selEnd, false);
+        setSelection(timeSec, selEnd, false);
       } else {
         draggingHandle = 'end';
-        setSelection(selStart, t, false);
+        setSelection(selStart, timeSec, false);
       }
     }
-    el.canvas.setPointerCapture(ev.pointerId);
   });
 
   el.canvas.addEventListener('pointermove', (ev) => {
-    if (!draggingHandle || !loadedBuffer) return;
+    if (!loadedBuffer || !activePointers.has(ev.pointerId)) return;
+
+    activePointers.set(ev.pointerId, {
+      x: ev.clientX,
+      y: ev.clientY,
+      pointerType: ev.pointerType
+    });
+
+    if (draggingHandle === 'pinch') {
+      const pts = Array.from(activePointers.values());
+      if (pts.length < 2) return;
+      const [p1, p2] = pts;
+      const curDist = Math.max(12, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      const newZoom = Math.max(1, Math.min(64, pinchStartZoom * (curDist / pinchStartDist)));
+      const midX = (p1.x + p2.x) * 0.5;
+      const rect = el.canvas.getBoundingClientRect();
+      const rel = Math.max(0, Math.min(1, (midX - rect.left) / Math.max(1, rect.width)));
+
+      zoom = newZoom;
+      viewStart = pinchAnchorTime - rel * getVisibleDuration();
+      clampViewStart();
+      updatePanSlider();
+      drawWaveform();
+      return;
+    }
+
+    if (!draggingHandle) return;
+
     if (draggingHandle === 'pan') {
       const rect = el.canvas.getBoundingClientRect();
       const dx = ev.clientX - panAnchorX;
-      const dt = (dx / rect.width) * getVisibleDuration();
+      const dt = (dx / Math.max(1, rect.width)) * getVisibleDuration();
       viewStart = panAnchorViewStart - dt;
       clampViewStart();
       updatePanSlider();
       drawWaveform();
       return;
     }
-    const t = xToTime(ev.clientX);
+
+    const timeSec = xToTime(ev.clientX);
     if (draggingHandle === 'start') {
-      setSelection(Math.min(t, selEnd - 0.01), selEnd, false);
+      setSelection(Math.min(timeSec, selEnd - 0.01), selEnd, false);
     } else if (draggingHandle === 'end') {
-      setSelection(selStart, Math.max(t, selStart + 0.01), false);
+      setSelection(selStart, Math.max(timeSec, selStart + 0.01), false);
     }
   });
 
-  el.canvas.addEventListener('pointerup', (ev) => {
-    if (!draggingHandle) return;
-    if (draggingHandle !== 'pan' && el.chkZeroSnap.checked) {
+  function handlePointerEnd(ev) {
+    if (!activePointers.has(ev.pointerId)) return;
+    activePointers.delete(ev.pointerId);
+
+    try {
+      if (
+        typeof el.canvas.hasPointerCapture === 'function' &&
+        el.canvas.hasPointerCapture(ev.pointerId)
+      ) {
+        el.canvas.releasePointerCapture(ev.pointerId);
+      }
+    } catch {
+      // Ignorieren
+    }
+
+    if (draggingHandle === 'pinch') {
+      if (activePointers.size < 2) {
+        draggingHandle = null;
+      }
+      return;
+    }
+
+    if (draggingHandle && draggingHandle !== 'pan' && el.chkZeroSnap.checked) {
       setSelection(selStart, selEnd, true);
     }
-    draggingHandle = null;
-    if (el.canvas.hasPointerCapture(ev.pointerId)) {
-      el.canvas.releasePointerCapture(ev.pointerId);
+    if (activePointers.size === 0) {
+      draggingHandle = null;
+      preTouchSelection = null;
     }
-  });
+  }
+
+  el.canvas.addEventListener('pointerup', handlePointerEnd);
+  el.canvas.addEventListener('pointercancel', handlePointerEnd);
+  el.canvas.addEventListener('lostpointercapture', handlePointerEnd);
 
   el.canvas.addEventListener('wheel', (ev) => {
     if (!loadedBuffer) return;
@@ -667,18 +843,32 @@ export function initSampleSlicer() {
 
     el.btnExportZip.disabled = detectedSlices.length === 0;
     renderSlicesList();
-    setStatus(
-      detectedSlices.length > 0
-        ? `${detectedSlices.length} Slices (${analysisMode === 'oneshot' ? 'One-Shot' : 'Phrase'}) erkannt.`
-        : 'Keine deutlichen Abschnitte gefunden — Empfindlichkeit erhöhen.'
-    );
+
+    if (detectedSlices.length > 0) {
+      setStatus('slicer.statusAnalyzed', {
+        count: detectedSlices.length,
+        modeKey: analysisMode === 'oneshot' ? 'slicer.typeOneshot' : 'slicer.typePhrase'
+      });
+    } else {
+      setStatus('slicer.statusNoSlices');
+    }
+  }
+
+  function translateSliceType(rawType) {
+    if (!rawType) return t('slicer.typeOneshot');
+    const lower = String(rawType).toLowerCase();
+    if (lower.includes('phrase')) return t('slicer.typePhrase');
+    return t('slicer.typeOneshot');
   }
 
   function renderSlicesList() {
-    el.slicesCountBadge.textContent = `${detectedSlices.length} Slices`;
+    el.slicesCountBadge.textContent = t('slicer.slicesCount', { count: detectedSlices.length });
     if (detectedSlices.length === 0) {
-      el.slicesList.innerHTML =
-        '<div class="text-xs font-mono text-muted col-span-full py-3 text-center">Noch keine Slices analysiert. Klicke auf „Analysieren“.</div>';
+      el.slicesList.innerHTML = '';
+      const empty = document.createElement('div');
+      empty.className = 'slices-empty';
+      empty.textContent = t('slicer.slicesEmpty');
+      el.slicesList.appendChild(empty);
       return;
     }
 
@@ -686,38 +876,42 @@ export function initSampleSlicer() {
     for (const s of detectedSlices) {
       const isSelected = s.id === activeSliceId;
       const card = document.createElement('div');
-      card.className = `rounded-lg border p-2.5 flex flex-col gap-2 transition ${
-        isSelected ? 'bg-chassis border-signal ring-1 ring-signal' : 'bg-well border-ink/40'
-      }`;
+      card.className = isSelected ? 'slice-card is-selected' : 'slice-card';
 
       const top = document.createElement('div');
-      top.className = 'flex items-center justify-between gap-2 font-mono text-xs';
-      top.innerHTML = `
-        <span class="font-bold">#${s.id} · ${s.type}</span>
-        <span class="px-1.5 py-0.5 rounded bg-ink text-chassis text-[10px] tabular-nums">${s.score}%</span>
-      `;
+      top.className = 'slice-card__head';
+
+      const title = document.createElement('span');
+      title.className = 'slice-card__title';
+      title.textContent = `#${s.id} · ${translateSliceType(s.type)}`;
+
+      const score = document.createElement('span');
+      score.className = 'slice-card__score tabular';
+      score.textContent = `${s.score}%`;
+
+      top.append(title, score);
 
       const times = document.createElement('div');
-      times.className = 'font-mono text-[11px] text-muted tabular-nums';
+      times.className = 'slice-card__time tabular';
       times.textContent = `${s.startTime.toFixed(2)}s – ${s.endTime.toFixed(2)}s (${s.duration.toFixed(2)}s)`;
 
       const actions = document.createElement('div');
-      actions.className = 'grid grid-cols-2 gap-1.5';
+      actions.className = 'slice-card__actions';
 
       const btnPlay = document.createElement('button');
       btnPlay.type = 'button';
-      btnPlay.className = 'min-h-[36px] rounded-md bg-panel border border-ink font-mono text-xs font-semibold cursor-pointer active:translate-y-px';
-      btnPlay.textContent = '▶ Play';
+      btnPlay.className = 'btn btn-panel btn-compact';
+      btnPlay.textContent = t('slicer.slicePlay');
       btnPlay.addEventListener('click', () => {
         playRange(s.startTime, s.endTime, false);
       });
 
       const btnSelect = document.createElement('button');
       btnSelect.type = 'button';
-      btnSelect.className = `min-h-[36px] rounded-md border border-ink font-mono text-xs font-semibold cursor-pointer active:translate-y-px ${
-        isSelected ? 'bg-signal text-white' : 'bg-ink text-chassis'
-      }`;
-      btnSelect.textContent = isSelected ? 'Aktiv' : 'Auswählen';
+      btnSelect.className = isSelected
+        ? 'btn btn-signal btn-compact'
+        : 'btn btn-ink btn-compact';
+      btnSelect.textContent = isSelected ? t('slicer.sliceActive') : t('slicer.sliceSelect');
       btnSelect.addEventListener('click', () => {
         activeSliceId = s.id;
         setSelection(s.startTime, s.endTime, false);
@@ -801,14 +995,14 @@ export function initSampleSlicer() {
   async function exportSingleWav() {
     if (!loadedBuffer) return;
     el.btnExportWav.disabled = true;
-    setStatus('Erzeuge WAV …');
+    setStatus('slicer.statusBuildingWav');
     try {
       const wavBytes = await buildWavForRange(selStart, selEnd);
       const filename = `${fileBaseName}_slice.wav`;
       triggerDownload(wavBytes, filename, 'audio/wav');
-      setStatus(`Exportiert: ${filename}`);
+      setStatus('slicer.statusExportedWav', { filename });
     } catch (err) {
-      setStatus(`Exportfehler: ${err.message || err}`, true);
+      setStatus('slicer.statusExportError', { error: err.message || String(err) }, true);
     } finally {
       el.btnExportWav.disabled = false;
     }
@@ -817,7 +1011,7 @@ export function initSampleSlicer() {
   async function exportAllZip() {
     if (!loadedBuffer || detectedSlices.length === 0) return;
     el.btnExportZip.disabled = true;
-    setStatus(`Erzeuge ZIP mit ${detectedSlices.length} Slices …`);
+    setStatus('slicer.statusBuildingZip', { count: detectedSlices.length });
     try {
       const files = [];
       for (const s of detectedSlices) {
@@ -831,9 +1025,9 @@ export function initSampleSlicer() {
       const zipBytes = createZipStore(files);
       const zipName = `${fileBaseName}_kit.zip`;
       triggerDownload(zipBytes, zipName, 'application/zip');
-      setStatus(`Drum-Kit exportiert: ${zipName} (${files.length} WAVs)`);
+      setStatus('slicer.statusExportedZip', { filename: zipName, count: files.length });
     } catch (err) {
-      setStatus(`ZIP-Exportfehler: ${err.message || err}`, true);
+      setStatus('slicer.statusZipError', { error: err.message || String(err) }, true);
     } finally {
       el.btnExportZip.disabled = false;
     }
@@ -850,14 +1044,14 @@ export function initSampleSlicer() {
 
   el.dropZone.addEventListener('dragover', (ev) => {
     ev.preventDefault();
-    el.dropZone.classList.add('border-signal', 'bg-chassis');
+    el.dropZone.classList.add('is-dragover');
   });
   el.dropZone.addEventListener('dragleave', () => {
-    el.dropZone.classList.remove('border-signal', 'bg-chassis');
+    el.dropZone.classList.remove('is-dragover');
   });
   el.dropZone.addEventListener('drop', (ev) => {
     ev.preventDefault();
-    el.dropZone.classList.remove('border-signal', 'bg-chassis');
+    el.dropZone.classList.remove('is-dragover');
     const file = ev.dataTransfer?.files?.[0];
     if (file) handleFile(file);
   });
@@ -887,27 +1081,22 @@ export function initSampleSlicer() {
   el.btnStopPlay.addEventListener('click', stopPlayback);
   el.btnLoop.addEventListener('click', () => {
     playLoop = !playLoop;
-    el.btnLoop.setAttribute('aria-pressed', playLoop ? 'true' : 'false');
-    el.btnLoop.textContent = playLoop ? 'Loop: AN' : 'Loop: AUS';
-    el.btnLoop.classList.toggle('bg-ink', playLoop);
-    el.btnLoop.classList.toggle('text-chassis', playLoop);
-    el.btnLoop.classList.toggle('bg-well', !playLoop);
-    el.btnLoop.classList.toggle('text-ink', !playLoop);
+    renderLoopButton();
   });
 
   el.btnModeOneshot.addEventListener('click', () => {
     analysisMode = 'oneshot';
-    el.btnModeOneshot.classList.add('bg-ink', 'text-chassis');
-    el.btnModeOneshot.classList.remove('bg-well', 'text-ink');
-    el.btnModePhrase.classList.remove('bg-ink', 'text-chassis');
-    el.btnModePhrase.classList.add('bg-well', 'text-ink');
+    el.btnModeOneshot.classList.add('btn-ink');
+    el.btnModeOneshot.classList.remove('btn-well');
+    el.btnModePhrase.classList.remove('btn-ink');
+    el.btnModePhrase.classList.add('btn-well');
   });
   el.btnModePhrase.addEventListener('click', () => {
     analysisMode = 'phrase';
-    el.btnModePhrase.classList.add('bg-ink', 'text-chassis');
-    el.btnModePhrase.classList.remove('bg-well', 'text-ink');
-    el.btnModeOneshot.classList.remove('bg-ink', 'text-chassis');
-    el.btnModeOneshot.classList.add('bg-well', 'text-ink');
+    el.btnModePhrase.classList.add('btn-ink');
+    el.btnModePhrase.classList.remove('btn-well');
+    el.btnModeOneshot.classList.remove('btn-ink');
+    el.btnModeOneshot.classList.add('btn-well');
   });
 
   el.inputMaxSlices.addEventListener('input', () => {
@@ -931,7 +1120,21 @@ export function initSampleSlicer() {
 
   window.addEventListener('resize', () => drawWaveform());
 
+  // Alle dynamischen Slicer-Texte & Canvas bei Sprachwechsel sofort aktualisieren
+  onLanguageChange(() => {
+    renderStatus();
+    renderChannelInfo();
+    renderRecordButton();
+    renderLoopButton();
+    renderSlicesList();
+    drawWaveform();
+  });
+
   enableControls(false);
+  renderStatus();
+  renderRecordButton();
+  renderLoopButton();
+  renderSlicesList();
   drawWaveform();
 
   return {
