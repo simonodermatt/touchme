@@ -124,6 +124,85 @@ export function findPreferredEp133Output(devices) {
 }
 
 /**
+ * Prüft, ob der virtuelle System-Standard-Ausgang ('default') auf den EP-133 zeigt
+ * (anhand des Labels oder einer übereinstimmenden groupId).
+ */
+export function isDefaultOutputEp133(devices) {
+  if (!devices || typeof devices[Symbol.iterator] !== 'function') {
+    return false;
+  }
+  const list = Array.from(devices);
+  const defaultDev = list.find(
+    (d) => d && d.kind === 'audiooutput' && d.deviceId === 'default'
+  );
+  if (!defaultDev) return false;
+
+  const defLabel = typeof defaultDev.label === 'string' ? defaultDev.label : '';
+  if (EP133_AUDIO_OUTPUT_REGEX.test(defLabel)) {
+    return true;
+  }
+
+  if (
+    typeof defaultDev.groupId === 'string' &&
+    defaultDev.groupId.length > 0 &&
+    defaultDev.groupId !== 'default'
+  ) {
+    for (const dev of list) {
+      if (!dev || dev.kind !== 'audiooutput' || dev.deviceId === 'default') continue;
+      const label = typeof dev.label === 'string' ? dev.label : '';
+      if (dev.groupId === defaultDev.groupId && EP133_AUDIO_OUTPUT_REGEX.test(label)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Sucht einen konkreten Audio-Ausgang, der NICHT der EP-133 ist (z. B. Lautsprecher/Kopfhörer),
+ * damit das Vorhören automatisch am EP-133 vorbeigeroutet werden kann, wenn das OS den EP-133
+ * als System-Standard gewählt hat.
+ */
+export function findNonEp133Output(devices) {
+  if (!devices || typeof devices[Symbol.iterator] !== 'function') {
+    return null;
+  }
+  const list = Array.from(devices);
+  const epGroupIds = new Set();
+  for (const device of list) {
+    if (!device || device.kind !== 'audiooutput') continue;
+    const label = typeof device.label === 'string' ? device.label : '';
+    if (
+      EP133_AUDIO_OUTPUT_REGEX.test(label) &&
+      typeof device.groupId === 'string' &&
+      device.groupId.length > 0 &&
+      device.groupId !== 'default'
+    ) {
+      epGroupIds.add(device.groupId);
+    }
+  }
+
+  let unlabeledFallback = null;
+  for (const device of list) {
+    if (!device || device.kind !== 'audiooutput') continue;
+    if (typeof device.deviceId !== 'string' || device.deviceId.length === 0) continue;
+    if (device.deviceId === 'default' || device.deviceId === 'communications') continue;
+
+    const label = typeof device.label === 'string' ? device.label : '';
+    if (EP133_AUDIO_OUTPUT_REGEX.test(label)) continue;
+    if (typeof device.groupId === 'string' && epGroupIds.has(device.groupId)) continue;
+
+    if (label.trim().length > 0) {
+      return device;
+    }
+    if (!unlabeledFallback) {
+      unlabeledFallback = device;
+    }
+  }
+  return unlabeledFallback;
+}
+
+/**
  * Ermittelt den nächsten noch nicht gesendeten Slice-Index für den Kit-Assistenten.
  * Sucht ab (currentIndex + 1) im Kreis; gibt -1 zurück, wenn alle Slices gesendet wurden.
  */

@@ -4,6 +4,8 @@ import {
   prepareSliceChannelsForLiveSend,
   generateCalibrationTone,
   findPreferredEp133Output,
+  findNonEp133Output,
+  isDefaultOutputEp133,
   getNextUnsentSliceIndex
 } from '../src/usb-audio-core.js';
 
@@ -190,4 +192,82 @@ test('getNextUnsentSliceIndex advances, wraps around skipped slices, and returns
   // Leere / ungültige Slice-Anzahl
   assert.equal(getNextUnsentSliceIndex(0, 0, new Set()), -1);
   assert.equal(getNextUnsentSliceIndex(-2, 0, new Set()), -1);
+});
+
+test('findNonEp133Output finds concrete non-EP-133 speakers/headphones and ignores virtual or EP-133 outputs', () => {
+  const devices = [
+    { deviceId: 'in-1', kind: 'audioinput', label: 'Built-in Microphone' },
+    { deviceId: 'default', kind: 'audiooutput', label: 'Default - Teenage Engineering EP-133 K.O. II', groupId: 'g-ep' },
+    { deviceId: 'communications', kind: 'audiooutput', label: 'Communications - Built-in Speakers', groupId: 'g-sp' },
+    { deviceId: '', kind: 'audiooutput', label: 'Empty ID Speakers' },
+    { deviceId: 'hw-ep', kind: 'audiooutput', label: 'Teenage Engineering EP-133 K.O. II', groupId: 'g-ep' },
+    { deviceId: 'hw-ep-alt', kind: 'audiooutput', label: 'USB Audio Device', groupId: 'g-ep' },
+    { deviceId: 'hw-sp', kind: 'audiooutput', label: 'MacBook Pro Speakers', groupId: 'g-sp' },
+    { deviceId: 'hw-hp', kind: 'audiooutput', label: 'Studio Headphones', groupId: 'g-hp' }
+  ];
+
+  const alt = findNonEp133Output(devices);
+  assert.ok(alt);
+  assert.equal(alt.deviceId, 'hw-sp');
+
+  // Bevorzugt benannte konkrete Geräte gegenüber unbenannten
+  const withUnlabeledFirst = [
+    { deviceId: 'hw-ep', kind: 'audiooutput', label: 'EP-133' },
+    { deviceId: 'hw-anon', kind: 'audiooutput', label: '' },
+    { deviceId: 'hw-phones', kind: 'audiooutput', label: 'Headphones' }
+  ];
+  assert.equal(findNonEp133Output(withUnlabeledFirst)?.deviceId, 'hw-phones');
+
+  // Fallback auf unbenanntes konkretes Nicht-EP-133-Gerät, wenn keine Labels vorhanden sind
+  const onlyUnlabeled = [
+    { deviceId: 'hw-ep', kind: 'audiooutput', label: 'K.O. II USB' },
+    { deviceId: 'hw-anon', kind: 'audiooutput', label: '' }
+  ];
+  assert.equal(findNonEp133Output(onlyUnlabeled)?.deviceId, 'hw-anon');
+
+  // Gibt null zurück, wenn nur EP-133 oder virtuelle Ausgänge vorhanden sind
+  assert.equal(
+    findNonEp133Output([
+      { deviceId: 'default', kind: 'audiooutput', label: 'Default - Built-in Speakers' },
+      { deviceId: 'communications', kind: 'audiooutput', label: 'Communications' },
+      { deviceId: 'hw-ep', kind: 'audiooutput', label: 'EP-133 K.O. II' }
+    ]),
+    null
+  );
+  assert.equal(findNonEp133Output([]), null);
+  assert.equal(findNonEp133Output(null), null);
+});
+
+test('isDefaultOutputEp133 detects EP-133 as system default via label or matching groupId', () => {
+  // Erkennung über Default-Label
+  assert.equal(
+    isDefaultOutputEp133([
+      { deviceId: 'default', kind: 'audiooutput', label: 'Default - Teenage Engineering EP-133 K.O. II' },
+      { deviceId: 'hw-sp', kind: 'audiooutput', label: 'Speakers' }
+    ]),
+    true
+  );
+
+  // Erkennung über übereinstimmende groupId (falls Browser-Default-Label keinen Gerätenamen trägt)
+  assert.equal(
+    isDefaultOutputEp133([
+      { deviceId: 'default', kind: 'audiooutput', label: 'Default', groupId: 'g-ep133' },
+      { deviceId: 'hw-ep', kind: 'audiooutput', label: 'EP-133 USB Audio', groupId: 'g-ep133' },
+      { deviceId: 'hw-sp', kind: 'audiooutput', label: 'Speakers', groupId: 'g-sp' }
+    ]),
+    true
+  );
+
+  // System-Standard ist normaler Lautsprecher (EP-133 ist nur zusätzlich verbunden)
+  assert.equal(
+    isDefaultOutputEp133([
+      { deviceId: 'default', kind: 'audiooutput', label: 'Default - MacBook Speakers', groupId: 'g-sp' },
+      { deviceId: 'hw-sp', kind: 'audiooutput', label: 'MacBook Speakers', groupId: 'g-sp' },
+      { deviceId: 'hw-ep', kind: 'audiooutput', label: 'EP-133 K.O. II', groupId: 'g-ep133' }
+    ]),
+    false
+  );
+
+  assert.equal(isDefaultOutputEp133([]), false);
+  assert.equal(isDefaultOutputEp133(null), false);
 });

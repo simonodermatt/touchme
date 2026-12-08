@@ -459,6 +459,71 @@
             ▶ Gesamt
           </button>
         </div>
+
+        <!-- Vorhör-Ausgang (nur bei AudioContext.prototype.setSinkId sichtbar; getrennt vom USB-Live-Send) -->
+        <div id="preview-sink-row" class="field-group preview-sink-row is-hidden">
+          <div class="field-header">
+            <label for="select-preview-output" class="field-label" data-i18n="slicer.previewOutputLabel">
+              Vorhör-Ausgang
+            </label>
+            <span id="preview-output-badge" class="field-badge" data-i18n="slicer.usbOutputStandardBadge">
+              Standard
+            </span>
+          </div>
+          <div class="usb-sink-controls">
+            <select id="select-preview-output" class="field-select">
+              <option value="" data-i18n="slicer.usbOutputDefault">System-Standard</option>
+            </select>
+            <button
+              id="btn-preview-refresh-outputs"
+              type="button"
+              class="btn btn-well btn-icon"
+              aria-label="Audio-Ausgänge neu laden"
+              title="Audio-Ausgänge neu laden"
+              data-i18n-aria="slicer.usbOutputRefreshAria"
+              data-i18n-title="slicer.usbOutputRefreshAria"
+            >
+              ↻
+            </button>
+          </div>
+          <div id="preview-ep133-warn" class="limit-warn preview-ep133-warn is-hidden" role="status">
+            <span id="preview-ep133-warn-text" data-i18n="slicer.previewEp133Warn">
+              Vorhör-Ton geht an den EP-133 (im MAIN-Modus stumm). Wähle Lautsprecher/Kopfhörer oder aktiviere am EP-133 SAMPLE / 511.
+            </span>
+            <button
+              id="btn-preview-switch-non-ep"
+              type="button"
+              class="btn btn-signal btn-compact is-hidden"
+            ></button>
+          </div>
+        </div>
+
+        <!-- Einklappbare Audio-Hilfe bei verbundenem EP-133 -->
+        <details class="audio-troubleshoot">
+          <summary class="audio-troubleshoot__summary" data-i18n="slicer.audioHelpSummary">
+            Kein Ton bei verbundenem EP-133?
+          </summary>
+          <ol class="audio-troubleshoot__list">
+            <li>
+              <strong data-i18n="slicer.audioHelpTitle1">EP-133 übernimmt USB-Audio:</strong>
+              <span data-i18n="slicer.audioHelpBody1">
+                Sobald der EP-133 (OS 2.5+) per USB-C steckt, leitet Android/iOS/PC den Ton oft automatisch an den EP-133 um.
+              </span>
+            </li>
+            <li>
+              <strong data-i18n="slicer.audioHelpTitle2">Über den EP-133 hören:</strong>
+              <span data-i18n="slicer.audioHelpBody2">
+                Am EP-133 SAMPLE drücken oder SHIFT + ERASE → 511 (smp.usb.mon) aktivieren und EP-133-Lautstärke aufdrehen.
+              </span>
+            </li>
+            <li>
+              <strong data-i18n="slicer.audioHelpTitle3">Über Handy/PC hören:</strong>
+              <span data-i18n="slicer.audioHelpBody3">
+                Am Smartphone in den Schnelleinstellungen Medienausgabe → Telefon/Lautsprecher wählen (am Desktop oben „Vorhör-Ausgang“ wählen).
+              </span>
+            </li>
+          </ol>
+        </details>
       </section>
 
       <!-- Automatische Analyse -->

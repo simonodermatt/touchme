@@ -204,7 +204,25 @@ export const TRANSLATIONS = {
     'slicer.usbGuideStep3':
       'SAMPLE drücken → hier „Senden“ tippen → während des stummen Countdowns das Ziel-Pad halten (oder SHIFT + Pad Hands-Free).',
     'slicer.usbStatusSendError': 'USB-Live-Send fehlgeschlagen: {error}',
-    'slicer.usbStatusEmptyRange': 'Auswahl ist leer — zuerst gültigen Bereich wählen.'
+    'slicer.usbStatusEmptyRange': 'Auswahl ist leer — zuerst gültigen Bereich wählen.',
+    'slicer.previewOutputLabel': 'Vorhör-Ausgang',
+    'slicer.previewOutputAutoSwitched': 'auto (nicht EP-133)',
+    'slicer.previewOutputEpBadge': 'EP-133 (stumm?)',
+    'slicer.previewEp133Warn':
+      'Vorhör-Ton geht an den EP-133 (im MAIN-Modus stumm). Wähle Lautsprecher/Kopfhörer oder aktiviere am EP-133 SAMPLE / 511.',
+    'slicer.previewSwitchToBtn': 'Auf {device} wechseln',
+    'slicer.previewFallbackDevice': 'Lautsprecher',
+    'slicer.previewPlayError': 'Wiedergabefehler: {error}',
+    'slicer.audioHelpSummary': 'Kein Ton bei verbundenem EP-133?',
+    'slicer.audioHelpTitle1': 'EP-133 übernimmt USB-Audio:',
+    'slicer.audioHelpBody1':
+      'Sobald der EP-133 (OS 2.5+) per USB-C steckt, leitet Android/iOS/PC den Ton oft automatisch an den EP-133 um.',
+    'slicer.audioHelpTitle2': 'Über den EP-133 hören:',
+    'slicer.audioHelpBody2':
+      'Am EP-133 SAMPLE drücken oder SHIFT + ERASE → 511 (smp.usb.mon) aktivieren und EP-133-Lautstärke aufdrehen.',
+    'slicer.audioHelpTitle3': 'Über Handy/PC hören:',
+    'slicer.audioHelpBody3':
+      'Am Smartphone in den Schnelleinstellungen Medienausgabe → Telefon/Lautsprecher wählen (am Desktop oben „Vorhör-Ausgang“ wählen).'
   },
 
   en: {
@@ -392,7 +410,25 @@ export const TRANSLATIONS = {
     'slicer.usbGuideStep3':
       'Press SAMPLE → tap “Send” here → hold the target pad during the silent countdown (or SHIFT + Pad hands-free).',
     'slicer.usbStatusSendError': 'USB Live-Send failed: {error}',
-    'slicer.usbStatusEmptyRange': 'Selection is empty — choose a valid range first.'
+    'slicer.usbStatusEmptyRange': 'Selection is empty — choose a valid range first.',
+    'slicer.previewOutputLabel': 'Preview Output',
+    'slicer.previewOutputAutoSwitched': 'auto (non-EP-133)',
+    'slicer.previewOutputEpBadge': 'EP-133 (muted?)',
+    'slicer.previewEp133Warn':
+      'Preview audio is routed to EP-133 (silent in MAIN mode). Choose speakers/headphones or enable SAMPLE / 511 on EP-133.',
+    'slicer.previewSwitchToBtn': 'Switch to {device}',
+    'slicer.previewFallbackDevice': 'Speakers',
+    'slicer.previewPlayError': 'Playback error: {error}',
+    'slicer.audioHelpSummary': 'No sound when EP-133 is connected?',
+    'slicer.audioHelpTitle1': 'EP-133 takes over USB audio:',
+    'slicer.audioHelpBody1':
+      'When EP-133 (OS 2.5+) is plugged in via USB-C, Android/iOS/PC often auto-routes audio to EP-133.',
+    'slicer.audioHelpTitle2': 'Listen via EP-133:',
+    'slicer.audioHelpBody2':
+      'Press SAMPLE on EP-133 or enable SHIFT + ERASE → 511 (smp.usb.mon) and turn up EP-133 volume.',
+    'slicer.audioHelpTitle3': 'Listen on phone/PC:',
+    'slicer.audioHelpBody3':
+      'On phone, open Quick Settings → Media Output → Phone/Speaker (on desktop, choose “Preview Output” above).'
   },
 
   fr: {
@@ -580,7 +616,25 @@ export const TRANSLATIONS = {
     'slicer.usbGuideStep3':
       'Appuyez sur SAMPLE → touchez « Envoyer » ici → maintenez le pad cible pendant le compte à rebours muet (ou SHIFT + Pad mains libres).',
     'slicer.usbStatusSendError': 'Échec Live-Send USB : {error}',
-    'slicer.usbStatusEmptyRange': 'La sélection est vide — choisissez d’abord une plage valide.'
+    'slicer.usbStatusEmptyRange': 'La sélection est vide — choisissez d’abord une plage valide.',
+    'slicer.previewOutputLabel': 'Sortie préécoute',
+    'slicer.previewOutputAutoSwitched': 'auto (hors EP-133)',
+    'slicer.previewOutputEpBadge': 'EP-133 (muet ?)',
+    'slicer.previewEp133Warn':
+      'La préécoute est routée vers l’EP-133 (muet en mode MAIN). Choisissez haut-parleurs/casque ou activez SAMPLE / 511 sur l’EP-133.',
+    'slicer.previewSwitchToBtn': 'Passer sur {device}',
+    'slicer.previewFallbackDevice': 'Haut-parleurs',
+    'slicer.previewPlayError': 'Erreur de lecture : {error}',
+    'slicer.audioHelpSummary': 'Pas de son avec l’EP-133 connecté ?',
+    'slicer.audioHelpTitle1': 'L’EP-133 prend en charge l’audio USB :',
+    'slicer.audioHelpBody1':
+      'Dès que l’EP-133 (OS 2.5+) est branché en USB-C, Android/iOS/PC redirige souvent automatiquement le son vers l’EP-133.',
+    'slicer.audioHelpTitle2': 'Écouter via l’EP-133 :',
+    'slicer.audioHelpBody2':
+      'Appuyez sur SAMPLE sur l’EP-133 ou activez SHIFT + ERASE → 511 (smp.usb.mon) et montez le volume de l’EP-133.',
+    'slicer.audioHelpTitle3': 'Écouter sur téléphone/PC :',
+    'slicer.audioHelpBody3':
+      'Sur smartphone, ouvrez les paramètres rapides → Sortie média → Téléphone/Haut-parleur (sur ordinateur, choisissez « Sortie préécoute » ci-dessus).'
   },
 
   it: {
@@ -768,7 +822,25 @@ export const TRANSLATIONS = {
     'slicer.usbGuideStep3':
       'Premi SAMPLE → tocca «Invia» qui → durante il countdown muto tieni premuto il pad di destinazione (o SHIFT + Pad a mani libere).',
     'slicer.usbStatusSendError': 'Invio Live USB fallito: {error}',
-    'slicer.usbStatusEmptyRange': 'Selezione vuota — scegli prima un intervallo valido.'
+    'slicer.usbStatusEmptyRange': 'Selezione vuota — scegli prima un intervallo valido.',
+    'slicer.previewOutputLabel': 'Uscita preascolto',
+    'slicer.previewOutputAutoSwitched': 'auto (non EP-133)',
+    'slicer.previewOutputEpBadge': 'EP-133 (muto?)',
+    'slicer.previewEp133Warn':
+      'Il preascolto è indirizzato all’EP-133 (muto in modalità MAIN). Scegli altoparlanti/cuffie o attiva SAMPLE / 511 sull’EP-133.',
+    'slicer.previewSwitchToBtn': 'Passa a {device}',
+    'slicer.previewFallbackDevice': 'Altoparlanti',
+    'slicer.previewPlayError': 'Errore di riproduzione: {error}',
+    'slicer.audioHelpSummary': 'Nessun audio con EP-133 collegato?',
+    'slicer.audioHelpTitle1': 'EP-133 prende il controllo dell’audio USB:',
+    'slicer.audioHelpBody1':
+      'Quando l’EP-133 (OS 2.5+) è collegato via USB-C, Android/iOS/PC reindirizza spesso l’audio all’EP-133 in automatico.',
+    'slicer.audioHelpTitle2': 'Ascolta tramite EP-133:',
+    'slicer.audioHelpBody2':
+      'Premi SAMPLE sull’EP-133 o attiva SHIFT + ERASE → 511 (smp.usb.mon) e alza il volume dell’EP-133.',
+    'slicer.audioHelpTitle3': 'Ascolta su telefono/PC:',
+    'slicer.audioHelpBody3':
+      'Su smartphone apri Impostazioni rapide → Uscita media → Telefono/Altoparlante (su desktop seleziona «Uscita preascolto» sopra).'
   },
 
   es: {
@@ -956,7 +1028,25 @@ export const TRANSLATIONS = {
     'slicer.usbGuideStep3':
       'Pulsa SAMPLE → toca «Enviar» aquí → mantén pulsado el pad destino durante la cuenta atrás silenciosa (o SHIFT + Pad manos libres).',
     'slicer.usbStatusSendError': 'Error en Live-Send USB: {error}',
-    'slicer.usbStatusEmptyRange': 'Selección vacía — elige primero un rango válido.'
+    'slicer.usbStatusEmptyRange': 'Selección vacía — elige primero un rango válido.',
+    'slicer.previewOutputLabel': 'Salida de preescucha',
+    'slicer.previewOutputAutoSwitched': 'auto (no EP-133)',
+    'slicer.previewOutputEpBadge': 'EP-133 (¿silencio?)',
+    'slicer.previewEp133Warn':
+      'La preescucha va al EP-133 (silenciado en modo MAIN). Elige altavoces/auriculares o activa SAMPLE / 511 en el EP-133.',
+    'slicer.previewSwitchToBtn': 'Cambiar a {device}',
+    'slicer.previewFallbackDevice': 'Altavoces',
+    'slicer.previewPlayError': 'Error de reproducción: {error}',
+    'slicer.audioHelpSummary': '¿Sin sonido con el EP-133 conectado?',
+    'slicer.audioHelpTitle1': 'El EP-133 toma el audio USB:',
+    'slicer.audioHelpBody1':
+      'Al conectar el EP-133 (OS 2.5+) por USB-C, Android/iOS/PC suele desviar el sonido automáticamente al EP-133.',
+    'slicer.audioHelpTitle2': 'Escuchar por el EP-133:',
+    'slicer.audioHelpBody2':
+      'Pulsa SAMPLE en el EP-133 o activa SHIFT + ERASE → 511 (smp.usb.mon) y sube el volumen del EP-133.',
+    'slicer.audioHelpTitle3': 'Escuchar en móvil/PC:',
+    'slicer.audioHelpBody3':
+      'En el móvil abre Ajustes rápidos → Salida multimedia → Teléfono/Altavoz (en escritorio elige «Salida de preescucha» arriba).'
   },
 
   pt: {
@@ -1144,7 +1234,25 @@ export const TRANSLATIONS = {
     'slicer.usbGuideStep3':
       'Prima SAMPLE → toque em “Enviar” aqui → mantenha o pad destino pressionado durante a contagem silenciosa (ou SHIFT + Pad mãos livres).',
     'slicer.usbStatusSendError': 'Falha no Live-Send USB: {error}',
-    'slicer.usbStatusEmptyRange': 'Seleção vazia — escolha primeiro um intervalo válido.'
+    'slicer.usbStatusEmptyRange': 'Seleção vazia — escolha primeiro um intervalo válido.',
+    'slicer.previewOutputLabel': 'Saída de pré-escuta',
+    'slicer.previewOutputAutoSwitched': 'auto (não EP-133)',
+    'slicer.previewOutputEpBadge': 'EP-133 (mudo?)',
+    'slicer.previewEp133Warn':
+      'A pré-escuta está indo para o EP-133 (mudo no modo MAIN). Escolha alto-falantes/fones ou ative SAMPLE / 511 no EP-133.',
+    'slicer.previewSwitchToBtn': 'Mudar para {device}',
+    'slicer.previewFallbackDevice': 'Alto-falantes',
+    'slicer.previewPlayError': 'Erro de reprodução: {error}',
+    'slicer.audioHelpSummary': 'Sem som com o EP-133 conectado?',
+    'slicer.audioHelpTitle1': 'EP-133 assume o áudio USB:',
+    'slicer.audioHelpBody1':
+      'Quando o EP-133 (OS 2.5+) é conectado via USB-C, Android/iOS/PC costuma rotear o som automaticamente para o EP-133.',
+    'slicer.audioHelpTitle2': 'Ouvir pelo EP-133:',
+    'slicer.audioHelpBody2':
+      'Pressione SAMPLE no EP-133 ou ative SHIFT + ERASE → 511 (smp.usb.mon) e aumente o volume do EP-133.',
+    'slicer.audioHelpTitle3': 'Ouvir no celular/PC:',
+    'slicer.audioHelpBody3':
+      'No celular, abra Configurações rápidas → Saída de mídia → Telefone/Alto-falante (no desktop escolha “Saída de pré-escuta” acima).'
   },
 
   nl: {
@@ -1332,7 +1440,25 @@ export const TRANSLATIONS = {
     'slicer.usbGuideStep3':
       'Druk op SAMPLE → tik hier op “Verzenden” → houd tijdens de stille aftelling de doelpad vast (of SHIFT + Pad handsfree).',
     'slicer.usbStatusSendError': 'USB Live-Send mislukt: {error}',
-    'slicer.usbStatusEmptyRange': 'Selectie is leeg — kies eerst een geldig bereik.'
+    'slicer.usbStatusEmptyRange': 'Selectie is leeg — kies eerst een geldig bereik.',
+    'slicer.previewOutputLabel': 'Voorbeluister-uitgang',
+    'slicer.previewOutputAutoSwitched': 'auto (niet EP-133)',
+    'slicer.previewOutputEpBadge': 'EP-133 (stil?)',
+    'slicer.previewEp133Warn':
+      'Voorbeluisteren gaat naar de EP-133 (stil in MAIN-modus). Kies luidsprekers/koptelefoon of activeer SAMPLE / 511 op de EP-133.',
+    'slicer.previewSwitchToBtn': 'Wissel naar {device}',
+    'slicer.previewFallbackDevice': 'Luidsprekers',
+    'slicer.previewPlayError': 'Afspeelfout: {error}',
+    'slicer.audioHelpSummary': 'Geen geluid als de EP-133 is verbonden?',
+    'slicer.audioHelpTitle1': 'EP-133 neemt USB-audio over:',
+    'slicer.audioHelpBody1':
+      'Zodra de EP-133 (OS 2.5+) via USB-C is aangesloten, stuurt Android/iOS/PC het geluid vaak automatisch naar de EP-133.',
+    'slicer.audioHelpTitle2': 'Luisteren via EP-133:',
+    'slicer.audioHelpBody2':
+      'Druk op SAMPLE op de EP-133 of activeer SHIFT + ERASE → 511 (smp.usb.mon) en draai het EP-133-volume open.',
+    'slicer.audioHelpTitle3': 'Luisteren op telefoon/PC:',
+    'slicer.audioHelpBody3':
+      'Kies op de smartphone in Snelle instellingen Media-uitvoer → Telefoon/Luidspreker (kies op desktop hierboven “Voorbeluister-uitgang”).'
   },
 
   ja: {
@@ -1520,7 +1646,25 @@ export const TRANSLATIONS = {
     'slicer.usbGuideStep3':
       'SAMPLEを押す → ここで「送信」をタップ → 無音カウントダウン中に録音先パッドを長押し（または SHIFT + パッドでハンズフリー）。',
     'slicer.usbStatusSendError': 'USB Live-Sendエラー: {error}',
-    'slicer.usbStatusEmptyRange': '選択範囲が空です — 有効な範囲を指定してください。'
+    'slicer.usbStatusEmptyRange': '選択範囲が空です — 有効な範囲を指定してください。',
+    'slicer.previewOutputLabel': 'プレビュー出力',
+    'slicer.previewOutputAutoSwitched': '自動 (EP-133以外)',
+    'slicer.previewOutputEpBadge': 'EP-133 (無音?)',
+    'slicer.previewEp133Warn':
+      'プレビュー音声がEP-133に送られています（MAINモードでは無音）。スピーカー/ヘッドホンを選ぶか、EP-133でSAMPLE / 511を有効にしてください。',
+    'slicer.previewSwitchToBtn': '{device}に切り替え',
+    'slicer.previewFallbackDevice': 'スピーカー',
+    'slicer.previewPlayError': '再生エラー: {error}',
+    'slicer.audioHelpSummary': 'EP-133接続時に音が出ない場合',
+    'slicer.audioHelpTitle1': 'EP-133がUSBオーディオを切り替えます:',
+    'slicer.audioHelpBody1':
+      'EP-133 (OS 2.5+) をUSB-C接続すると、Android/iOS/PCが音声出力を自動でEP-133へ切り替えることがあります。',
+    'slicer.audioHelpTitle2': 'EP-133から聴く場合:',
+    'slicer.audioHelpBody2':
+      'EP-133でSAMPLEを押すか、SHIFT + ERASE → 511 (smp.usb.mon) を有効にしてEP-133の音量を上げてください。',
+    'slicer.audioHelpTitle3': 'スマホ/PCから聴く場合:',
+    'slicer.audioHelpBody3':
+      'スマホのクイック設定でメディア出力 → 本体スピーカーを選択してください（PCでは上の「プレビュー出力」を選択）。'
   },
 
   ru: {
@@ -1708,7 +1852,25 @@ export const TRANSLATIONS = {
     'slicer.usbGuideStep3':
       'Нажмите SAMPLE → здесь нажмите «Отправить» → во время беззвучного отсчёта удерживайте целевой пэд (или SHIFT + пэд без удержания).',
     'slicer.usbStatusSendError': 'Ошибка USB Live-Send: {error}',
-    'slicer.usbStatusEmptyRange': 'Пустое выделение — сначала выберите корректный диапазон.'
+    'slicer.usbStatusEmptyRange': 'Пустое выделение — сначала выберите корректный диапазон.',
+    'slicer.previewOutputLabel': 'Выход предпрослушивания',
+    'slicer.previewOutputAutoSwitched': 'авто (не EP-133)',
+    'slicer.previewOutputEpBadge': 'EP-133 (тихо?)',
+    'slicer.previewEp133Warn':
+      'Предпрослушивание идёт на EP-133 (в режиме MAIN нет звука). Выберите динамики/наушники или включите SAMPLE / 511 на EP-133.',
+    'slicer.previewSwitchToBtn': 'Переключить на {device}',
+    'slicer.previewFallbackDevice': 'Динамики',
+    'slicer.previewPlayError': 'Ошибка воспроизведения: {error}',
+    'slicer.audioHelpSummary': 'Нет звука при подключённом EP-133?',
+    'slicer.audioHelpTitle1': 'EP-133 перехватывает USB-аудио:',
+    'slicer.audioHelpBody1':
+      'При подключении EP-133 (OS 2.5+) по USB-C Android/iOS/ПК часто автоматически направляют звук на EP-133.',
+    'slicer.audioHelpTitle2': 'Слушать через EP-133:',
+    'slicer.audioHelpBody2':
+      'Нажмите SAMPLE на EP-133 или включите SHIFT + ERASE → 511 (smp.usb.mon) и прибавьте громкость EP-133.',
+    'slicer.audioHelpTitle3': 'Слушать на телефоне/ПК:',
+    'slicer.audioHelpBody3':
+      'На смартфоне в быстрых настройках выберите Вывод медиа → Телефон/Динамик (на ПК выберите «Выход предпрослушивания» выше).'
   },
 
   uk: {
@@ -1896,7 +2058,25 @@ export const TRANSLATIONS = {
     'slicer.usbGuideStep3':
       'Натисніть SAMPLE → тут торкніться «Надіслати» → під час беззвучного відліку утримуйте цільовий пед (або SHIFT + пед без утримання).',
     'slicer.usbStatusSendError': 'Помилка USB Live-Send: {error}',
-    'slicer.usbStatusEmptyRange': 'Порожній вибір — спочатку оберіть коректний діапазон.'
+    'slicer.usbStatusEmptyRange': 'Порожній вибір — спочатку оберіть коректний діапазон.',
+    'slicer.previewOutputLabel': 'Вихід передпрослуховування',
+    'slicer.previewOutputAutoSwitched': 'авто (не EP-133)',
+    'slicer.previewOutputEpBadge': 'EP-133 (тихо?)',
+    'slicer.previewEp133Warn':
+      'Передпрослуховування йде на EP-133 (у режимі MAIN без звуку). Оберіть динаміки/навушники або увімкніть SAMPLE / 511 на EP-133.',
+    'slicer.previewSwitchToBtn': 'Перемкнути на {device}',
+    'slicer.previewFallbackDevice': 'Динаміки',
+    'slicer.previewPlayError': 'Помилка відтворення: {error}',
+    'slicer.audioHelpSummary': 'Немає звуку з підключеним EP-133?',
+    'slicer.audioHelpTitle1': 'EP-133 перехоплює USB-аудіо:',
+    'slicer.audioHelpBody1':
+      'Щойно EP-133 (OS 2.5+) підключено по USB-C, Android/iOS/ПК часто автоматично спрямовують звук на EP-133.',
+    'slicer.audioHelpTitle2': 'Слухати через EP-133:',
+    'slicer.audioHelpBody2':
+      'Натисніть SAMPLE на EP-133 або увімкніть SHIFT + ERASE → 511 (smp.usb.mon) і збільште гучність EP-133.',
+    'slicer.audioHelpTitle3': 'Слухати на телефоні/ПК:',
+    'slicer.audioHelpBody3':
+      'На смартфоні у швидких налаштуваннях оберіть Вивід медіа → Телефон/Динамік (на ПК оберіть «Вихід передпрослуховування» вище).'
   }
 };
 

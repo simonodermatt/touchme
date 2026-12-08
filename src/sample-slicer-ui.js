@@ -13,6 +13,8 @@ import {
   prepareSliceChannelsForLiveSend,
   generateCalibrationTone,
   findPreferredEp133Output,
+  findNonEp133Output,
+  isDefaultOutputEp133,
   getNextUnsentSliceIndex
 } from './usb-audio-core.js';
 import { t, onLanguageChange } from './i18n.js';
@@ -20,8 +22,9 @@ import { t, onLanguageChange } from './i18n.js';
 const CANVAS_MONO_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 export function initSampleSlicer() {
-  // Audio-Zustand
-  let audioCtx = null;
+  // Getrennte Audio-Kontexte: Vorhören (Standard/Lautsprecher) vs. USB-Live-Send (EP-133)
+  let previewAudioCtx = null;
+  let usbSendAudioCtx = null;
   let loadedBuffer = null; // AudioBuffer
   let monoOverview = null; // Float32Array (für Analyse & Wellenform)
   let fileBaseName = 'sample';
@@ -36,7 +39,7 @@ export function initSampleSlicer() {
   let detectedSlices = [];
   let activeSliceId = null;
 
-  // Playback-Zustand
+  // Playback-Zustand (Vorhören)
   let activeSource = null;
   let isPlaying = false;
   let playStartTimeCtx = 0;
@@ -44,6 +47,7 @@ export function initSampleSlicer() {
   let playEndSec = 0;
   let playLoop = false;
   let rafId = null;
+  let previewJobToken = 0;
 
   // Mikrofon-Aufnahme-Zustand
   let mediaRecorder = null;
@@ -58,9 +62,14 @@ export function initSampleSlicer() {
   // Status-Zustand für Live-Übersetzung
   let statusState = { key: 'slicer.statusIdle', params: {}, isError: false };
 
-  // EP-133 USB-Audio Live-Send Zustand
+  // Audio-Output-Routing (getrennt für Vorhören vs. EP-133 USB-Live-Send)
   const usbSinkSupported =
     typeof AudioContext !== 'undefined' && typeof AudioContext.prototype.setSinkId === 'function';
+  let previewSelectedSinkId = '';
+  let previewSinkUserLocked = false;
+  let previewSystemDefaultIsEp133 = false;
+  let previewAlternativeDevice = null;
+
   let usbCountdownSec = 3;
   let usbSelectedSinkId = '';
   let usbDetectedEp133Id = null;
@@ -117,6 +126,12 @@ export function initSampleSlicer() {
     btnPlayAll: document.getElementById('btn-play-all'),
     btnLoop: document.getElementById('btn-loop'),
     btnStopPlay: document.getElementById('btn-stop-play'),
+    previewSinkRow: document.getElementById('preview-sink-row'),
+    previewOutputBadge: document.getElementById('preview-output-badge'),
+    selectPreviewOutput: document.getElementById('select-preview-output'),
+    btnPreviewRefreshOutputs: document.getElementById('btn-preview-refresh-outputs'),
+    previewEp133Warn: document.getElementById('preview-ep133-warn'),
+    btnPreviewSwitchNonEp: document.getElementById('btn-preview-switch-non-ep'),
 
     // Analyse
     btnModeOneshot: document.getElementById('btn-mode-oneshot'),
@@ -165,15 +180,29 @@ export function initSampleSlicer() {
 
   let analysisMode = 'oneshot';
 
-  function getAudioContext() {
-    if (!audioCtx) {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new Ctx();
+  function createAudioContextInstance() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    return new Ctx();
+  }
+
+  function getPreviewAudioContext({ autoResume = true } = {}) {
+    if (!previewAudioCtx || previewAudioCtx.state === 'closed') {
+      previewAudioCtx = createAudioContextInstance();
     }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
+    if (autoResume && previewAudioCtx.state === 'suspended') {
+      previewAudioCtx.resume().catch(() => {});
     }
-    return audioCtx;
+    return previewAudioCtx;
+  }
+
+  function getUsbSendAudioContext({ autoResume = true } = {}) {
+    if (!usbSendAudioCtx || usbSendAudioCtx.state === 'closed') {
+      usbSendAudioCtx = createAudioContextInstance();
+    }
+    if (autoResume && usbSendAudioCtx.state === 'suspended') {
+      usbSendAudioCtx.resume().catch(() => {});
+    }
+    return usbSendAudioCtx;
   }
 
   function formatSec(sec) {
@@ -283,7 +312,7 @@ export function initSampleSlicer() {
     cancelUsbLiveSend({ silentReset: true });
     setStatus('slicer.statusDecoding', { name: file.name });
     try {
-      const ctx = getAudioContext();
+      const ctx = getPreviewAudioContext();
       const arrayBuf = await file.arrayBuffer();
       const decoded = await ctx.decodeAudioData(arrayBuf);
       loadAudioBuffer(decoded, file.name);
@@ -317,7 +346,7 @@ export function initSampleSlicer() {
       micStream = stream;
       recChunks = [];
 
-      const ctx = getAudioContext();
+      const ctx = getPreviewAudioContext();
       const source = ctx.createMediaStreamSource(stream);
       micAnalyser = ctx.createAnalyser();
       micAnalyser.fftSize = 256;
@@ -339,7 +368,7 @@ export function initSampleSlicer() {
         try {
           const blob = new Blob(recChunks, { type: mimeUsed || 'audio/webm' });
           const arr = await blob.arrayBuffer();
-          const decoded = await getAudioContext().decodeAudioData(arr);
+          const decoded = await getPreviewAudioContext().decodeAudioData(arr);
           const ts = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
           loadAudioBuffer(decoded, `rec_${ts}`);
         } catch (err) {
@@ -809,8 +838,9 @@ export function initSampleSlicer() {
     applyZoom(zoom * factor, xToTime(ev.clientX));
   }, { passive: false });
 
-  // Playback
+  // Playback (Vorhören über separaten previewAudioCtx)
   function stopPlayback() {
+    previewJobToken += 1;
     if (activeSource) {
       try {
         activeSource.onended = null;
@@ -823,60 +853,87 @@ export function initSampleSlicer() {
     }
     isPlaying = false;
     cancelAnimationFrame(rafId);
+    rafId = null;
     drawWaveform();
   }
 
-  function playRange(startSec, endSec, loop = false) {
+  async function playRange(startSec, endSec, loop = false) {
     if (!loadedBuffer) return;
     cancelUsbLiveSend({ silentReset: true });
     stopPlayback();
 
-    const ctx = getAudioContext();
-    const source = ctx.createBufferSource();
-    source.buffer = loadedBuffer;
+    const token = ++previewJobToken;
+    const buffer = loadedBuffer;
 
-    const s = Math.max(0, Math.min(loadedBuffer.duration, startSec));
-    const e = Math.max(s + 0.01, Math.min(loadedBuffer.duration, endSec));
+    // AudioContext direkt synchron in der User-Geste anlegen & entsperren
+    const ctx = getPreviewAudioContext({ autoResume: false });
+    const resumePromise = ctx.state !== 'running' ? ctx.resume() : null;
 
-    source.loop = loop;
-    if (loop) {
-      source.loopStart = s;
-      source.loopEnd = e;
-    }
-    source.connect(ctx.destination);
-
-    playOffsetSec = s;
-    playEndSec = e;
-    playStartTimeCtx = ctx.currentTime;
-    isPlaying = true;
-    activeSource = source;
-
-    source.onended = () => {
-      if (activeSource === source) {
-        isPlaying = false;
-        activeSource = null;
-        cancelAnimationFrame(rafId);
-        drawWaveform();
+    try {
+      if (resumePromise) {
+        await resumePromise;
       }
-    };
+      if (token !== previewJobToken || loadedBuffer !== buffer) return;
 
-    if (loop) {
-      source.start(0, s);
-    } else {
-      source.start(0, s, e - s);
-    }
+      await applySinkIdToContext(ctx, previewSelectedSinkId);
+      if (token !== previewJobToken || loadedBuffer !== buffer) return;
 
-    const tick = () => {
-      if (!isPlaying) return;
-      const elapsed = ctx.currentTime - playStartTimeCtx;
-      const span = Math.max(0.01, playEndSec - playOffsetSec);
-      const pos = loop
-        ? playOffsetSec + (elapsed % span)
-        : Math.min(playEndSec, playOffsetSec + elapsed);
-      drawWaveform(pos);
+      if (ctx.state !== 'running') {
+        await ctx.resume();
+        if (token !== previewJobToken || loadedBuffer !== buffer) return;
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+
+      const s = Math.max(0, Math.min(buffer.duration, startSec));
+      const e = Math.max(s + 0.01, Math.min(buffer.duration, endSec));
+
+      source.loop = loop;
+      if (loop) {
+        source.loopStart = s;
+        source.loopEnd = e;
+      }
+      source.connect(ctx.destination);
+
+      playOffsetSec = s;
+      playEndSec = e;
+      playStartTimeCtx = ctx.currentTime;
+      isPlaying = true;
+      activeSource = source;
+
+      source.onended = () => {
+        if (activeSource === source) {
+          isPlaying = false;
+          activeSource = null;
+          cancelAnimationFrame(rafId);
+          rafId = null;
+          drawWaveform();
+        }
+      };
+
+      if (loop) {
+        source.start(0, s);
+      } else {
+        source.start(0, s, e - s);
+      }
+
+      const tick = () => {
+        if (!isPlaying || token !== previewJobToken) return;
+        const elapsed = Math.max(0, ctx.currentTime - playStartTimeCtx);
+        const span = Math.max(0.01, playEndSec - playOffsetSec);
+        const pos = loop
+          ? playOffsetSec + (elapsed % span)
+          : Math.min(playEndSec, playOffsetSec + elapsed);
+        drawWaveform(pos);
+        rafId = requestAnimationFrame(tick);
+      };
       rafId = requestAnimationFrame(tick);
-    };
-    rafId = requestAnimationFrame(tick);
+    } catch (err) {
+      if (token !== previewJobToken) return;
+      stopPlayback();
+      setStatus('slicer.previewPlayError', { error: err.message || String(err) }, true);
+    }
   }
 
   // Automatische Analyse
@@ -1190,9 +1247,45 @@ export function initSampleSlicer() {
     }
   }
 
-  async function applySelectedSink(ctx) {
+  function isPreviewRoutedToEp133() {
+    if (previewSelectedSinkId === '') {
+      return previewSystemDefaultIsEp133;
+    }
+    return usbDetectedEp133Id !== null && previewSelectedSinkId === usbDetectedEp133Id;
+  }
+
+  function renderPreviewOutputState() {
+    if (!usbSinkSupported) return;
+
+    const routedToEp133 = isPreviewRoutedToEp133();
+    if (routedToEp133) {
+      el.previewOutputBadge.textContent = t('slicer.previewOutputEpBadge');
+    } else if (previewSelectedSinkId && !previewSinkUserLocked && previewSystemDefaultIsEp133) {
+      el.previewOutputBadge.textContent = t('slicer.previewOutputAutoSwitched');
+    } else if (previewSelectedSinkId) {
+      el.previewOutputBadge.textContent = t('slicer.usbOutputCustom');
+    } else {
+      el.previewOutputBadge.textContent = t('slicer.usbOutputStandardBadge');
+    }
+
+    el.previewEp133Warn.classList.toggle('is-hidden', !routedToEp133);
+
+    const canOneClickSwitch =
+      routedToEp133 &&
+      previewAlternativeDevice &&
+      typeof previewAlternativeDevice.deviceId === 'string' &&
+      previewAlternativeDevice.deviceId.length > 0;
+
+    el.btnPreviewSwitchNonEp.classList.toggle('is-hidden', !canOneClickSwitch);
+    if (canOneClickSwitch) {
+      const devLabel = previewAlternativeDevice.label || t('slicer.previewFallbackDevice');
+      el.btnPreviewSwitchNonEp.textContent = t('slicer.previewSwitchToBtn', { device: devLabel });
+    }
+  }
+
+  async function applySinkIdToContext(ctx, sinkId) {
     if (!usbSinkSupported || !ctx || typeof ctx.setSinkId !== 'function') return;
-    const targetSink = usbSelectedSinkId || '';
+    const targetSink = sinkId || '';
     if (typeof ctx.sinkId === 'string' && ctx.sinkId === targetSink) return;
     try {
       await ctx.setSinkId(targetSink);
@@ -1201,9 +1294,28 @@ export function initSampleSlicer() {
     }
   }
 
+  function populateOutputSelect(selectEl, concreteDevices) {
+    selectEl.innerHTML = '';
+
+    const defOpt = document.createElement('option');
+    defOpt.value = '';
+    defOpt.textContent = t('slicer.usbOutputDefault');
+    selectEl.appendChild(defOpt);
+
+    let idxCounter = 1;
+    for (const dev of concreteDevices) {
+      const opt = document.createElement('option');
+      opt.value = dev.deviceId;
+      opt.textContent = dev.label || `Audio Output ${idxCounter}`;
+      selectEl.appendChild(opt);
+      idxCounter += 1;
+    }
+  }
+
   async function refreshAudioOutputs({ autoSelectEp133 = true } = {}) {
     el.usbSinkRow.classList.toggle('is-hidden', !usbSinkSupported);
     el.usbSinkFallback.classList.toggle('is-hidden', usbSinkSupported);
+    el.previewSinkRow.classList.toggle('is-hidden', !usbSinkSupported);
     if (!usbSinkSupported) return;
 
     let outputs = [];
@@ -1218,28 +1330,21 @@ export function initSampleSlicer() {
       }
     }
 
-    const prevSelected = usbSelectedSinkId;
-    el.selectUsbOutput.innerHTML = '';
-
-    const defOpt = document.createElement('option');
-    defOpt.value = '';
-    defOpt.textContent = t('slicer.usbOutputDefault');
-    el.selectUsbOutput.appendChild(defOpt);
-
     const validIds = new Set(['']);
-    let idxCounter = 1;
+    const concreteDevices = [];
     for (const dev of outputs) {
       if (dev.deviceId === 'default' || dev.deviceId === 'communications' || validIds.has(dev.deviceId)) {
         continue;
       }
       validIds.add(dev.deviceId);
-      const opt = document.createElement('option');
-      opt.value = dev.deviceId;
-      opt.textContent = dev.label || `Audio Output ${idxCounter}`;
-      el.selectUsbOutput.appendChild(opt);
-      idxCounter += 1;
+      concreteDevices.push(dev);
     }
 
+    populateOutputSelect(el.selectUsbOutput, concreteDevices);
+    populateOutputSelect(el.selectPreviewOutput, concreteDevices);
+
+    // 1) USB-Live-Send Ausgang (darf weiterhin automatisch den EP-133 wählen)
+    const prevUsbSelected = usbSelectedSinkId;
     const epDevice = findPreferredEp133Output(outputs);
     let preferredEpSinkId = null;
     if (epDevice) {
@@ -1254,11 +1359,11 @@ export function initSampleSlicer() {
     if (
       autoSelectEp133 &&
       preferredEpSinkId !== null &&
-      (!prevSelected || !validIds.has(prevSelected))
+      (!prevUsbSelected || !validIds.has(prevUsbSelected))
     ) {
       usbSelectedSinkId = preferredEpSinkId;
-    } else if (validIds.has(prevSelected)) {
-      usbSelectedSinkId = prevSelected;
+    } else if (validIds.has(prevUsbSelected)) {
+      usbSelectedSinkId = prevUsbSelected;
     } else {
       usbSelectedSinkId = '';
     }
@@ -1266,8 +1371,35 @@ export function initSampleSlicer() {
     el.selectUsbOutput.value = usbSelectedSinkId;
     renderUsbOutputBadge();
 
-    if (audioCtx) {
-      await applySelectedSink(audioCtx);
+    if (usbSendAudioCtx) {
+      await applySinkIdToContext(usbSendAudioCtx, usbSelectedSinkId);
+    }
+
+    // 2) Vorhör-Ausgang (wird NIEMALS automatisch auf den EP-133 umgeschaltet!)
+    previewSystemDefaultIsEp133 = isDefaultOutputEp133(outputs);
+    const nonEpDevice = findNonEp133Output(outputs);
+    previewAlternativeDevice =
+      nonEpDevice && validIds.has(nonEpDevice.deviceId) ? nonEpDevice : null;
+
+    if (!validIds.has(previewSelectedSinkId)) {
+      previewSelectedSinkId = '';
+      previewSinkUserLocked = false;
+    }
+
+    if (!previewSinkUserLocked) {
+      if (previewSystemDefaultIsEp133 && previewAlternativeDevice) {
+        // System-Standard ist EP-133 -> Vorhören automatisch auf Lautsprecher/Kopfhörer umleiten
+        previewSelectedSinkId = previewAlternativeDevice.deviceId;
+      } else if (!previewSystemDefaultIsEp133) {
+        previewSelectedSinkId = '';
+      }
+    }
+
+    el.selectPreviewOutput.value = previewSelectedSinkId;
+    renderPreviewOutputState();
+
+    if (previewAudioCtx) {
+      await applySinkIdToContext(previewAudioCtx, previewSelectedSinkId);
     }
   }
 
@@ -1488,9 +1620,9 @@ export function initSampleSlicer() {
       });
     }
 
-    // AudioContext direkt in der User-Geste anlegen & entsperren (wichtig für iOS/Android!)
-    const ctx = getAudioContext();
-    const resumePromise = ctx.state === 'suspended' ? ctx.resume() : null;
+    // Separaten USB-Send-AudioContext direkt in der User-Geste anlegen & entsperren (wichtig für iOS/Android!)
+    const ctx = getUsbSendAudioContext({ autoResume: false });
+    const resumePromise = ctx.state !== 'running' ? ctx.resume() : null;
 
     try {
       if (resumePromise) {
@@ -1498,14 +1630,14 @@ export function initSampleSlicer() {
       }
       if (token !== usbJobToken) return;
 
-      await applySelectedSink(ctx);
+      await applySinkIdToContext(ctx, usbSelectedSinkId);
       if (token !== usbJobToken) return;
 
       // Rein visueller, 100% stummer Countdown (kein Piepton!)
       const completedCountdown = await runSilentVisualCountdown(countdownSec, token);
       if (!completedCountdown || token !== usbJobToken) return;
 
-      if (ctx.state === 'suspended') {
+      if (ctx.state !== 'running') {
         await ctx.resume();
         if (token !== usbJobToken) return;
       }
@@ -1613,7 +1745,7 @@ export function initSampleSlicer() {
   }
 
   function sendCalibrationToneViaUsb() {
-    const ctx = getAudioContext();
+    const ctx = getUsbSendAudioContext();
     const tone = generateCalibrationTone(ctx.sampleRate, {
       durationSec: 0.75,
       freqHz: 440,
@@ -1751,11 +1883,35 @@ export function initSampleSlicer() {
     }
   });
 
+  el.selectPreviewOutput.addEventListener('change', async () => {
+    previewSelectedSinkId = el.selectPreviewOutput.value || '';
+    previewSinkUserLocked = true;
+    renderPreviewOutputState();
+    if (previewAudioCtx) {
+      await applySinkIdToContext(previewAudioCtx, previewSelectedSinkId);
+    }
+  });
+
+  el.btnPreviewRefreshOutputs.addEventListener('click', () => {
+    refreshAudioOutputs({ autoSelectEp133: true });
+  });
+
+  el.btnPreviewSwitchNonEp.addEventListener('click', async () => {
+    if (!previewAlternativeDevice || !previewAlternativeDevice.deviceId) return;
+    previewSelectedSinkId = previewAlternativeDevice.deviceId;
+    previewSinkUserLocked = true;
+    el.selectPreviewOutput.value = previewSelectedSinkId;
+    renderPreviewOutputState();
+    if (previewAudioCtx) {
+      await applySinkIdToContext(previewAudioCtx, previewSelectedSinkId);
+    }
+  });
+
   el.selectUsbOutput.addEventListener('change', async () => {
     usbSelectedSinkId = el.selectUsbOutput.value || '';
     renderUsbOutputBadge();
-    if (audioCtx) {
-      await applySelectedSink(audioCtx);
+    if (usbSendAudioCtx) {
+      await applySinkIdToContext(usbSendAudioCtx, usbSelectedSinkId);
     }
   });
 

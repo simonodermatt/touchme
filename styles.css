@@ -1425,3 +1425,87 @@ select {
   overflow-wrap: break-word;
 }
 
+/* Vorhör-Ausgang & Audio-Hilfe im Wellenform-Panel */
+.preview-sink-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--ink-15);
+}
+
+.preview-ep133-warn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.45;
+}
+
+@media (min-width: 640px) {
+  .preview-ep133-warn {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.audio-troubleshoot {
+  background: var(--well);
+  border: 1px solid var(--ink-25);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.audio-troubleshoot__summary {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  list-style: none;
+  user-select: none;
+}
+
+.audio-troubleshoot__summary::-webkit-details-marker {
+  display: none;
+}
+
+.audio-troubleshoot__summary::after {
+  content: '+';
+  font-size: 15px;
+  line-height: 1;
+  color: var(--signal);
+  flex-shrink: 0;
+}
+
+.audio-troubleshoot[open] .audio-troubleshoot__summary {
+  color: var(--ink);
+}
+
+.audio-troubleshoot[open] .audio-troubleshoot__summary::after {
+  content: '−';
+}
+
+.audio-troubleshoot__list {
+  margin: 0;
+  padding: 10px 12px 12px 28px;
+  border-top: 1px solid var(--ink-15);
+  background: var(--chassis);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: break-word;
+}
+
+.audio-troubleshoot__list strong {
+  color: var(--ink);
+}
+
