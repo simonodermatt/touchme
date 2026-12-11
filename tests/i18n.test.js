@@ -153,7 +153,7 @@ test('all i18n keys referenced in src/*.js exist in all 10 languages', () => {
     for (const m of content.matchAll(/\bsetStatus\(\s*['"]([^'"]+)['"]/g)) {
       referencedKeys.add(m[1]);
     }
-    for (const m of content.matchAll(/['"]((?:app|header|nav|lang|pwa|bridge|slicer)\.[a-zA-Z0-9_]+)['"]/g)) {
+    for (const m of content.matchAll(/['"]((?:app|header|nav|lang|pwa|bridge|slicer|guide)\.[a-zA-Z0-9_]+)['"]/g)) {
       referencedKeys.add(m[1]);
     }
   }

@@ -405,8 +405,14 @@ select {
 
 .tab-nav {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (min-width: 640px) {
+  .tab-nav {
+    gap: 8px;
+  }
 }
 
 @media (max-width: 639px) {
@@ -419,31 +425,52 @@ select {
     background: var(--panel);
     border-top: 1px solid var(--ink);
     padding-top: 8px;
-    padding-left: calc(12px + env(safe-area-inset-left));
-    padding-right: calc(12px + env(safe-area-inset-right));
+    padding-left: calc(8px + env(safe-area-inset-left));
+    padding-right: calc(8px + env(safe-area-inset-right));
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
     box-shadow: 0 -6px 20px rgba(23, 23, 23, 0.1);
   }
 }
 
 .tab-btn {
+  min-width: 0;
   min-height: 48px;
-  padding: 10px 12px;
+  padding: 8px 6px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--ink);
   background: var(--well);
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1.2;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-align: center;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  hyphens: auto;
   transition: background-color 0.12s ease, color 0.12s ease, transform 0.06s ease;
+}
+
+@media (max-width: 359px) {
+  .tab-btn {
+    font-size: 10px;
+    padding: 6px 4px;
+    letter-spacing: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  .tab-btn {
+    padding: 10px 12px;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+  }
 }
 
 .tab-btn.is-active {
@@ -459,7 +486,8 @@ select {
 /* TAB PANELS & GRIDS                                        */
 /* ========================================================= */
 
-.tab-panel {
+.tab-panel,
+.panel-stack {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1508,4 +1536,360 @@ select {
 .audio-troubleshoot__list strong {
   color: var(--ink);
 }
+
+/* ========================================================= */
+/* TAB 3: EP-133 K.O. II + TOUCHME GUIDE                     */
+/* ========================================================= */
+
+.guide-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.guide-intro__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.guide-intro__note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+
+.guide-overview {
+  background: var(--well);
+  border: 1px solid var(--ink-25);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guide-overview__title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--signal);
+}
+
+.guide-card {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.guide-card__summary {
+  min-height: 54px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  background: var(--panel);
+  transition: background-color 0.12s ease;
+}
+
+.guide-card__summary::-webkit-details-marker {
+  display: none;
+}
+
+.guide-card__summary:hover {
+  background: var(--chassis);
+}
+
+.guide-card__summary::after {
+  content: '+';
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--signal);
+  flex-shrink: 0;
+}
+
+.guide-card[open] .guide-card__summary {
+  background: var(--chassis);
+  border-bottom: 1px solid var(--ink-15);
+}
+
+.guide-card[open] .guide-card__summary::after {
+  content: '−';
+}
+
+.guide-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--chassis);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+.guide-card[open] .guide-step-num {
+  background: var(--signal);
+  color: #FFFFFF;
+}
+
+.guide-step-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.guide-card__body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.guide-p {
+  margin: 0;
+}
+
+.guide-subtitle {
+  margin: 6px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--ink-15);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.guide-card__body > .guide-subtitle:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.guide-ol,
+.guide-ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guide-sublist {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.guide-ol li,
+.guide-ul li {
+  overflow-wrap: break-word;
+}
+
+.guide-callout {
+  background: var(--well);
+  border: 1px solid var(--ink-25);
+  border-left: 4px solid var(--signal);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.guide-callout__label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--signal);
+}
+
+.guide-callout__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+/* Tactile Teenage Engineering Hardware Keycaps */
+.hw-kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  margin: 0 1px;
+  border-radius: 4px;
+  border: 1px solid var(--ink);
+  border-bottom-width: 2px;
+  background: var(--chassis);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.guide-inline-link {
+  color: var(--signal);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.guide-inline-link:hover {
+  color: var(--ink);
+}
+
+/* Responsive Hardware Tables (stacked cards on narrow phones, clean table >= 560px) */
+.guide-table-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  line-height: 1.5;
+  background: var(--chassis);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.guide-table th {
+  background: var(--ink);
+  color: var(--chassis);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  padding: 8px 10px;
+}
+
+.guide-table td {
+  padding: 8px 10px;
+  border-top: 1px solid var(--ink-15);
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.guide-table tbody tr:nth-child(even) td {
+  background: var(--panel);
+}
+
+.guide-table__lead {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+@media (max-width: 559px) {
+  .guide-table,
+  .guide-table tbody,
+  .guide-table tr,
+  .guide-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .guide-table {
+    border: none;
+    background: transparent;
+    border-radius: 0;
+  }
+
+  .guide-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .guide-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .guide-table tr {
+    background: var(--chassis);
+    border: 1px solid var(--ink-35);
+    border-radius: var(--radius-md);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .guide-table tbody tr:nth-child(even) td {
+    background: transparent;
+  }
+
+  .guide-table td {
+    border-top: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .guide-table td::before {
+    content: attr(data-label);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+
+  .guide-table--wide td.guide-table__lead {
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--ink-15);
+    color: var(--signal);
+  }
+}
+
 

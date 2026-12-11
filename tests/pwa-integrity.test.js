@@ -12,7 +12,10 @@ function readRepoFile(relPath) {
 }
 
 test('no external CDN scripts, stylesheets, or fonts are referenced', () => {
-  const allowedExternal = new Set(['https://teenage.engineering/apps/ep-sample-tool']);
+  const allowedExternalLinks = new Set([
+    'https://teenage.engineering/apps/ep-sample-tool',
+    'https://settings.playtronica.com/#/touchme'
+  ]);
   const srcFiles = fs
     .readdirSync(path.join(repoRoot, 'src'))
     .filter((f) => f.endsWith('.js'))
@@ -25,12 +28,26 @@ test('no external CDN scripts, stylesheets, or fonts are referenced', () => {
     for (const rawUrl of urls) {
       const cleaned = rawUrl.replace(/[.,;]+$/, '');
       assert.ok(
-        allowedExternal.has(cleaned),
+        allowedExternalLinks.has(cleaned),
         `Unexpected external URL in ${rel}: ${cleaned}`
       );
     }
     assert.equal(/@import\b/i.test(content), false, `Unexpected @import in ${rel}`);
   }
+
+  // Strictly forbid external scripts, stylesheets, and fonts
+  const html = readRepoFile('index.html');
+  assert.equal(
+    /<(?:script|link)\b[^>]*\b(?:src|href)=["']https?:\/\//i.test(html),
+    false,
+    'External <script> or <link> CDN resource found in index.html'
+  );
+  const css = readRepoFile('styles.css');
+  assert.equal(
+    /url\(\s*['"]?https?:\/\//i.test(css),
+    false,
+    'External url() asset found in styles.css'
+  );
 });
 
 test('sw.js PRECACHE_ASSETS match all physical local app assets bidirectionally', () => {

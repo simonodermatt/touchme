@@ -126,6 +126,17 @@
         >
           02 Sample Slicer
         </button>
+        <button
+          id="tab-btn-guide"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-guide"
+          class="tab-btn"
+          data-i18n="nav.guide"
+        >
+          03 EP-133 Guide
+        </button>
       </nav>
     </header>
 
@@ -793,6 +804,66 @@
           </ol>
         </details>
       </section>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: EP-133 K.O. II + TOUCHME GUIDE                     -->
+    <!-- ========================================================= -->
+    <section id="panel-guide" role="tabpanel" class="tab-panel panel-stack is-hidden">
+      <!-- Hardware-Steuerleiste für Kapitel & externe Hardware-Tools -->
+      <section class="hw-card guide-toolbar">
+        <div class="row-between">
+          <h2 class="section-title" data-i18n="guide.toolbarTitle">EP-133 + TouchMe Anleitung</h2>
+          <span class="usb-badge tabular">OS 2.5+ · OFFLINE</span>
+        </div>
+
+        <div class="grid-2">
+          <button
+            id="btn-guide-expand-all"
+            type="button"
+            class="btn btn-well btn-compact"
+            data-i18n="guide.expandAll"
+          >
+            Alle aufklappen
+          </button>
+          <button
+            id="btn-guide-collapse-all"
+            type="button"
+            class="btn btn-well btn-compact"
+            data-i18n="guide.collapseAll"
+          >
+            Alle zuklappen
+          </button>
+        </div>
+
+        <div class="grid-1-sm-2">
+          <a
+            href="https://settings.playtronica.com/#/touchme"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-ink btn-compact"
+            title="Playtronica TouchMe Einstellungen in Chrome öffnen"
+            data-i18n="guide.linkTouchMe"
+            data-i18n-title="guide.linkTouchMeTitle"
+          >
+            TouchMe Tuning ↗
+          </a>
+          <a
+            href="https://teenage.engineering/apps/ep-sample-tool"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-signal btn-compact"
+            title="Teenage Engineering EP Sample Tool öffnen"
+            data-i18n="guide.linkEpTool"
+            data-i18n-title="guide.linkEpToolTitle"
+          >
+            EP Sample Tool ↗
+          </a>
+        </div>
+      </section>
+
+      <!-- Dynamisch & mehrsprachig gerenderter Guide-Inhalt -->
+      <div id="guide-root" class="guide-stack"></div>
     </section>
 
   </div>

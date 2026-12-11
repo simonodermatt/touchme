@@ -1,4 +1,4 @@
-const CACHE_NAME = 'touchme-ep133-v4';
+const CACHE_NAME = 'touchme-ep133-v5';
 
 const PRECACHE_ASSETS = [
   './',
@@ -17,7 +17,9 @@ const PRECACHE_ASSETS = [
   './src/wav-zip.js',
   './src/audio-analyzer.js',
   './src/usb-audio-core.js',
-  './src/sample-slicer-ui.js'
+  './src/sample-slicer-ui.js',
+  './src/guide-content.js',
+  './src/guide-ui.js'
 ];
 
 self.addEventListener('install', (event) => {
